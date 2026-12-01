@@ -301,9 +301,14 @@ case "$1 ${2:-}" in
   "version --format") echo "27.3.1"; exit 0 ;;
   "info --format") echo "$STUB_DOCKER_ROOT"; exit 0 ;;
   "image inspect") [ -z "${STUB_NO_API_IMAGE:-}" ]; exit ;;
+  # the site's database volume exists exactly when the test gives it a size
+  "volume inspect") [ -n "${STUB_VOLUME_KB:-}" ]; exit ;;
 esac
 if [ "$1" = run ]; then
   case "$*" in
+    *":/v:ro postgres:16 du -sk /v")
+      [ "${STUB_VOLUME_KB:-}" = unsizable ] && exit 1
+      printf '%s\t/v\n' "$STUB_VOLUME_KB"; exit 0 ;;
     *"--user postgres"*" test -r "*) [ -z "${STUB_UNREADABLE:-}" ]; exit ;;
     *--table=alembic_version*)
       printf 'COPY public.alembic_version (version_num) FROM stdin;\n%s\n\\.\n' "$STUB_CODE_HEAD"; exit 0 ;;
@@ -320,6 +325,15 @@ if [ "$1" = run ]; then
 fi
 echo "stub docker: unexpected call: $*" >&2
 exit 98
+"""
+
+
+#: ``df`` as the disk gate reads it: the real one, unless a test sets how much is free.
+DF_STUB = r"""#!/usr/bin/env bash
+if [ -n "${STUB_FREE_KB:-}" ]; then
+  printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\nstub 0 0 %s 0%% /\n' "$STUB_FREE_KB"; exit 0
+fi
+exec /bin/df "$@"
 """
 
 
@@ -359,6 +373,8 @@ def scratch_tree(tmp_path):
     bin_dir.mkdir()
     (bin_dir / "docker").write_text(STUB)
     (bin_dir / "docker").chmod(0o755)
+    (bin_dir / "df").write_text(DF_STUB)
+    (bin_dir / "df").chmod(0o755)
     log = tmp_path / "docker.log"
     env = {
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
@@ -585,3 +601,82 @@ def test_a_dump_the_postgres_user_cannot_read_is_refused_before_anything_is_dele
     assert probe.startswith("run --rm --user postgres ") and probe.endswith("postgres:16 test -r /r/bacatlas.dump")
     assert not any("--table=" in c for c in calls)  # refused before the vintage and row reads
     assert not _compose_down_called(log)
+
+
+# ── the disk gate: free space + the volume `down -v` deletes, against the dump x (1 + 2) ─────────────────
+# ⭐ David, 2026-12-01: "Factor 2 for storage should be default … and, yes, also account for the delete AS WELL."
+# Both kp-71k deploys of 2026-11-29 needed a hand override: ~17.5 GB free beside an ~18.2 GB database that
+# `down -v` was about to delete, against a check that counted only the first and asked for x6.
+
+
+def _through_the_disk_gate(scratch_tree, dump_of, tmp_path, dotenv=MAIN_ENV, **stub):
+    """Run the script with every earlier gate passing and the disk as ``stub`` says; → (result, calls, dump kB)."""
+    root, env, log = scratch_tree
+    _write_env(root, dotenv)
+    dump = dump_of(ROWS)
+    shutil.copy2(dump, root / "dump" / "bacatlas.dump")
+    dump_kb = int(subprocess.run(["du", "-k", str(root / "dump" / "bacatlas.dump")], capture_output=True,
+                                 text=True, check=True).stdout.split()[0])  # fmt: skip
+    expect = tmp_path / "expected.json"
+    expect.write_text(json.dumps(_expected(*ROWS, site=dotenv["BACATLAS_SITE"])))
+    env = {**env, "STUB_DUMP": str(dump), "STUB_CODE_HEAD": _code_head(),
+           **{key: str(value(dump_kb)) for key, value in stub.items()}}  # fmt: skip
+    got = _deploy(root, env, "--yes-delete-the-database", "--expect-published", str(expect))
+    return got, log.read_text().splitlines(), dump_kb
+
+
+@needs_pg_tools
+@pytest.mark.parametrize(
+    "free, reaches_down",
+    [pytest.param(lambda kb: 3 * kb, True, id="dump-x3-free-passes"),
+     pytest.param(lambda kb: 3 * kb - 1, False, id="one-kB-short-refused")],
+)  # fmt: skip
+def test_the_default_factor_is_2_so_the_need_is_three_times_the_dump(scratch_tree, dump_of, tmp_path, free,
+                                                                       reaches_down):  # fmt: skip
+    got, calls, dump_kb = _through_the_disk_gate(scratch_tree, dump_of, tmp_path, STUB_FREE_KB=free)
+    if reaches_down:
+        assert got.returncode == 97, got.stdout + got.stderr
+        assert f"(x3 = {3 * dump_kb // 1024} MB needed)" in got.stdout
+    else:
+        assert got.returncode == 2, got.stdout + got.stderr
+        assert "NOT ENOUGH DISK FOR THE RESTORE — refusing, and nothing has been deleted." in got.stdout
+        assert "(dump x (1 + 2); BACATLAS_RESTORE_SIZE_FACTOR=2)" in got.stdout
+        assert not any(c.startswith("compose down") for c in calls)
+
+
+@needs_pg_tools
+@pytest.mark.parametrize(
+    "volume, reaches_down",
+    [pytest.param(lambda kb: 1, True, id="the-deleted-volume-makes-up-the-shortfall"),
+     pytest.param(None, False, id="no-volume-frees-nothing")],
+)  # fmt: skip
+def test_the_volume_down_deletes_counts_as_room(scratch_tree, dump_of, tmp_path, volume, reaches_down):
+    stub = {"STUB_FREE_KB": lambda kb: 3 * kb - 1}
+    if volume is not None:
+        stub["STUB_VOLUME_KB"] = volume
+    got, calls, _ = _through_the_disk_gate(scratch_tree, dump_of, tmp_path, **stub)
+    assert got.returncode == (97 if reaches_down else 2), got.stdout + got.stderr
+    assert any(c.startswith("compose down") for c in calls) is reaches_down
+    said = "deleted by down -v first" if reaches_down else "no volume yet: nothing to delete"
+    assert f"in bacatlas_pgdata ({said})" in got.stdout
+
+
+@needs_pg_tools
+@pytest.mark.parametrize("dotenv", [pytest.param(MAIN_ENV, id="main"), pytest.param(BETA_ENV, id="beta")])
+def test_only_this_sites_own_volume_is_sized_never_the_other_sites(scratch_tree, dump_of, tmp_path, dotenv):
+    """⛔ Two sites share the disk; the OTHER site's database survives this deploy, so it is room that never comes."""
+    got, calls, _ = _through_the_disk_gate(scratch_tree, dump_of, tmp_path, dotenv, STUB_VOLUME_KB=lambda kb: 5)
+    assert got.returncode == 97, got.stdout + got.stderr
+    project = dotenv["COMPOSE_PROJECT_NAME"]
+    assert [c for c in calls if c.startswith("volume ")] == [f"volume inspect {project}_pgdata"]
+    (sized,) = [c for c in calls if c.endswith(" du -sk /v")]
+    assert sized == f"run --rm -v {project}_pgdata:/v:ro postgres:16 du -sk /v"
+
+
+@needs_pg_tools
+def test_a_volume_that_cannot_be_sized_counts_as_nothing_and_says_so(scratch_tree, dump_of, tmp_path):
+    got, calls, _ = _through_the_disk_gate(scratch_tree, dump_of, tmp_path, STUB_FREE_KB=lambda kb: 3 * kb - 1,
+                                           STUB_VOLUME_KB=lambda kb: "unsizable")  # fmt: skip
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "0 MB in bacatlas_pgdata (COULD NOT BE SIZED, so counted as 0)" in got.stdout
+    assert not any(c.startswith("compose down") for c in calls)

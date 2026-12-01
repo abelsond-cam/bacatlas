@@ -17,11 +17,21 @@
  * of "no homology", "over-merge", "grouped on context alone", "conflicting" or "contested". Each number is
  * READ from the audit and never re-derived: *"a page that quotes the report must not be able to
  * contradict it, ever."*
+ *
+ * ⭐ **A single-gene locus says so, and only that** (David, 2026-12-01: *"just say, 'single gene locus'. With no
+ * judgement on pfam etc."*) — the table keeps the gene's own UniRef50, name, product and Pfam domains, and every
+ * sentence that compares members (one family agreeing, all genes named, the tier, the Pfam shares) is left out.
  */
 import { computed } from "vue";
 
 import type { AnnotationEntry, Locus, PfamFamilyReference, UnirefFamily } from "@/api/types";
-import { collapseTierStatement, pfamAccessionsIn, pfamArchitectureFacts } from "@/lib/evidenceVocabulary";
+import {
+  SINGLE_GENE_LOCUS,
+  collapseTierStatement,
+  isSingleGeneLocus,
+  pfamAccessionsIn,
+  pfamArchitectureFacts,
+} from "@/lib/evidenceVocabulary";
 import CountTable from "@/components/shared/CountTable.vue";
 import PfamChip from "@/components/shared/PfamChip.vue";
 
@@ -36,6 +46,8 @@ const props = defineProps<{
 }>();
 
 const size = computed(() => props.locus.gene_count);
+/** ⭐ One member gene: the card says `SINGLE_GENE_LOCUS` and judges nothing (David, 2026-12-01). */
+const single = computed(() => isSingleGeneLocus(props.locus));
 
 /**
  * ⛔ Claim with the MAJOR-family count — families holding ≥10 % of the labelled genes, the audit's
@@ -189,7 +201,8 @@ function contributesPfamColumn(family: UnirefFamily): boolean {
  */
 const coverage = computed(() => {
   const annotated = props.locus.pfam.annotated_gene_count;
-  if (annotated === null) return null;
+  // ⛔ "All 1 genes carry a Pfam-A domain · one architecture across the locus" is a share of one gene.
+  if (annotated === null || single.value) return null;
   const facts = pfamArchitectureFacts(props.locus, props.pfamReference);
   if (facts !== null) return facts;
   if (annotated === 0) {
@@ -220,63 +233,68 @@ const coverage = computed(() => {
   <div class="card">
     <h2>Sequence diversity and Bakta annotations</h2>
 
-    <p v-if="majorFamilyCount > 1" class="lede">
-      UniRef50 files these genes under <b>{{ majorFamilyCount }} families</b> — each holding at least
-      a tenth of the labelled genes. Nuna holds them as one locus.
-    </p>
-    <p v-else-if="families.length >= 1" class="lede">
-      One UniRef50 family — this locus and the sequence family agree.
-    </p>
+    <p v-if="single" class="lede">{{ SINGLE_GENE_LOCUS }}.</p>
 
-    <p class="lede">
-      <template v-if="naming.kind === 'some'">
-        <b>{{ naming.unnamed }}</b> of {{ naming.total }} genes here carry no gene name. This locus
-        names them <b>{{ locus.display_name }}</b>.
-      </template>
-      <template v-else>{{ naming.text }}</template>
-    </p>
+    <!-- ⛔ Everything down to the table COMPARES the members, so none of it is said of one gene. -->
+    <template v-else>
+      <p v-if="majorFamilyCount > 1" class="lede">
+        UniRef50 files these genes under <b>{{ majorFamilyCount }} families</b> — each holding at least
+        a tenth of the labelled genes. Nuna holds them as one locus.
+      </p>
+      <p v-else-if="families.length >= 1" class="lede">
+        One UniRef50 family — this locus and the sequence family agree.
+      </p>
 
-    <!-- ⛔ The counts the NAME came from. Every other number on this card is a count of genes in a
-         family; these are counts of genes carrying a name, and the two were indistinguishable on
-         the page until this block existed. -->
-    <p v-if="symbolVote" class="sym-vote">
-      <span class="sym-vote-lead">gene names here</span>
-      <span
-        v-for="entry in symbolVote.entries"
-        :key="entry.term"
-        class="sym-vote-item"
-        :class="{ won: entry.term === symbolVote.winner }"
-      >
-        <span class="acc">{{ entry.term }}</span> {{ entry.gene_count }}
-      </span>
-      <span v-if="symbolVote.unlistedNamed" class="sym-vote-item rest"
-        >{{ symbolVote.unlistedNamed }} under names not listed</span
-      >
-      <!-- ⚠ A separate remainder from the one above: no name at all is not a rival name. -->
-      <span v-if="symbolVote.unnamed" class="sym-vote-item rest"
-        >{{ symbolVote.unnamed }} unnamed</span
-      >
-    </p>
-    <!-- ⚠ A tie is the only case where the winner needs explaining, so it is the only case that
-         gets a sentence. The counting rule itself is stated once, in the card's footnote. -->
-    <p v-if="symbolVote && symbolVote.winner" class="muted sym-vote-note">
-      <template v-if="symbolVote.corroboratedBy"
-        >Too few genes are named for these counts to decide, so <b>{{ symbolVote.winner }}</b> names
-        the locus as the one of these names {{ symbolVote.corroboratedBy }} also gives.</template
-      >
-      <template v-else-if="symbolVote.isTie"
-        >The two commonest names are level, so <b>{{ symbolVote.winner }}</b> won this locus on
-        alphabetical order alone — not on evidence.</template
-      >
-      <template v-else>The commonest of these names the locus.</template>
-    </p>
+      <p class="lede">
+        <template v-if="naming.kind === 'some'">
+          <b>{{ naming.unnamed }}</b> of {{ naming.total }} genes here carry no gene name. This locus
+          names them <b>{{ locus.display_name }}</b>.
+        </template>
+        <template v-else>{{ naming.text }}</template>
+      </p>
 
-    <!-- How the members hold together, as the audit MEASURED it: one neutral chip and one sentence
-         built from its numbers (David, 2026-11-26). No tone — none of these is a grade. -->
-    <div v-if="tier" class="chip-row">
-      <span class="chip neutral">{{ tier.label }}</span>
-    </div>
-    <p v-if="tier && tier.sentence" class="muted tier-sentence">{{ tier.sentence }}</p>
+      <!-- ⛔ The counts the NAME came from. Every other number on this card is a count of genes in a
+           family; these are counts of genes carrying a name, and the two were indistinguishable on
+           the page until this block existed. -->
+      <p v-if="symbolVote" class="sym-vote">
+        <span class="sym-vote-lead">gene names here</span>
+        <span
+          v-for="entry in symbolVote.entries"
+          :key="entry.term"
+          class="sym-vote-item"
+          :class="{ won: entry.term === symbolVote.winner }"
+        >
+          <span class="acc">{{ entry.term }}</span> {{ entry.gene_count }}
+        </span>
+        <span v-if="symbolVote.unlistedNamed" class="sym-vote-item rest"
+          >{{ symbolVote.unlistedNamed }} under names not listed</span
+        >
+        <!-- ⚠ A separate remainder from the one above: no name at all is not a rival name. -->
+        <span v-if="symbolVote.unnamed" class="sym-vote-item rest"
+          >{{ symbolVote.unnamed }} unnamed</span
+        >
+      </p>
+      <!-- ⚠ A tie is the only case where the winner needs explaining, so it is the only case that
+           gets a sentence. The counting rule itself is stated once, in the card's footnote. -->
+      <p v-if="symbolVote && symbolVote.winner" class="muted sym-vote-note">
+        <template v-if="symbolVote.corroboratedBy"
+          >Too few genes are named for these counts to decide, so <b>{{ symbolVote.winner }}</b> names
+          the locus as the one of these names {{ symbolVote.corroboratedBy }} also gives.</template
+        >
+        <template v-else-if="symbolVote.isTie"
+          >The two commonest names are level, so <b>{{ symbolVote.winner }}</b> won this locus on
+          alphabetical order alone — not on evidence.</template
+        >
+        <template v-else>The commonest of these names the locus.</template>
+      </p>
+
+      <!-- How the members hold together, as the audit MEASURED it: one neutral chip and one sentence
+           built from its numbers (David, 2026-11-26). No tone — none of these is a grade. -->
+      <div v-if="tier" class="chip-row">
+        <span class="chip neutral">{{ tier.label }}</span>
+      </div>
+      <p v-if="tier && tier.sentence" class="muted tier-sentence">{{ tier.sentence }}</p>
+    </template>
 
     <CountTable v-if="families.length" :headings="headings" :rows="rows" :total="size">
       <template #cells="{ row }">
@@ -330,7 +348,7 @@ const coverage = computed(() => {
       </template>
     </CountTable>
 
-    <p v-if="families.length" class="muted">
+    <p v-if="families.length && !single" class="muted">
       A UniRef50 accession carries no name of its own, so each family is labelled by the commonest
       Bakta product and gene name among its members here<template v-if="symbols.length > 1"> —
       {{ symbols.length }} different gene names are in use across this one locus, the names to

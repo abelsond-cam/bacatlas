@@ -333,7 +333,8 @@ export interface Locus {
     readonly dominant_domain_gene_count: number | null;
     /** Annotated genes on any OTHER set. ⛔ Not the unannotated ones: those are "no Pfam". */
     readonly other_architecture_gene_count: number | null;
-    /** The audit's own "more than 95 % of genes carry the dominant set". Shown as a number, never a chip. */
+    /** The audit's own "more than 95 % of genes carry the dominant set". Shown as a number, never a chip.
+     *  ⛔ `null` on a single-gene locus from builds ingested after 2026-12-01 — no verdict on one gene. */
     readonly architecture_shared: boolean | null;
   };
   readonly evidence: {

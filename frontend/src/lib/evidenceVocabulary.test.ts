@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import type { Locus, PfamFamilyReference } from "@/api/types";
 
 import {
+  SINGLE_GENE_LOCUS,
   collapseTierStatement,
   cosineLowerBound,
   dominantDomainsText,
+  isSingleGeneLocus,
   pfamAccessionsIn,
   pfamArchitectureFacts,
   pfamEntryUrl,
@@ -142,11 +144,39 @@ describe("⭐ one sentence per tier, built from the numbers (David, 2026-11-26)"
     expect(collapseTierStatement(locus({ collapse_tier: "" }), REFERENCE)).toBeNull();
   });
 
+  it("⛔ states no tier for a single-gene locus, whatever token it carries (David, 2026-12-01)", () => {
+    for (const tier of ["mmseq@0.98", "pfam_shared", "esm_only", "synteny_only"]) {
+      expect(collapseTierStatement(locus({ collapse_tier: tier }, {}, 1), REFERENCE)).toBeNull();
+      expect(collapseTierStatement(locus({ collapse_tier: tier }, {}, 2), REFERENCE)).not.toBeNull();
+    }
+  });
+
   it("⛔ no tier's sentence or label says anything the 2026-11-26 ruling retired", () => {
     for (const tier of ["mmseq@0.3", "alignable_not_grouped", "pfam_shared", "esm_only"]) {
       const statement = collapseTierStatement(locus({ collapse_tier: tier }), REFERENCE)!;
       expect(`${statement.label} ${statement.sentence}`).not.toMatch(RETIRED_WORDING);
     }
+  });
+});
+
+describe("⭐ a single-gene locus is called one, and judged on nothing (David, 2026-12-01)", () => {
+  it("names it in the words David used", () => {
+    expect(SINGLE_GENE_LOCUS).toBe("Single gene locus");
+  });
+
+  it("is exactly one member gene — not zero, not two", () => {
+    expect([0, 1, 2].map((gene_count) => isSingleGeneLocus({ gene_count }))).toEqual([false, true, false]);
+  });
+
+  it("⛔ quotes no Pfam share of its one gene, though the audit flagged it shared", () => {
+    // kp-71k 52964 (zorC): PF15611 on 1 of 1 gene, `architecture_shared` true — "Pfam: 100% of genes carry PF15611".
+    const one = { dominant_domains: "PF14052", dominant_domain_gene_count: 1, annotated_gene_count: 1,
+                  other_architecture_gene_count: 0, architecture_count: 1, architecture_shared: true };  // prettier-ignore
+    expect(pfamArchitectureFacts(locus({ collapse_tier: null }, one, 1), REFERENCE)).toBeNull();
+    // the same counts over two genes ARE quoted: the guard is the gene count, not the numbers
+    expect(pfamArchitectureFacts(locus({ collapse_tier: null }, { ...one, dominant_domain_gene_count: 2,
+                                                                annotated_gene_count: 2 }, 2), REFERENCE))
+      .toBe("Pfam: 100% of genes carry PF14052 (Wzi).");  // prettier-ignore
   });
 });
 

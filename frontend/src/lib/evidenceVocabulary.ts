@@ -36,6 +36,23 @@ export const MMSEQS_GROUP_MIN_SHARE = 0.95;
 export const PFAM_SHARED_MIN_SHARE = 0.95;
 export const ESM_QUOTED_QUANTILE = 0.05;
 
+/**
+ * ⭐ **A one-gene locus is called what it is, and nothing is judged of it** (David, 2026-12-01: *"A one-gene locus
+ * should just say, 'single gene locus'. With no judgement on pfam etc."*).
+ *
+ * Every share this card quotes is 100 % over one gene, so it reads as agreement where there is nothing to agree:
+ * *"Pfam: 100% of genes carry PF15611"*, *"One UniRef50 family — this locus and the sequence family agree"*,
+ * Synteny A5 `1.00`. The audit also wrote `pfam_shared` true on 30,605 of kp-71k's 59,842 singletons (and on 3,071
+ * of E. coli's 5,427), since one gene always shares its own domain set. The card states the gene's own annotation
+ * — its UniRef50, name, product and Pfam domains, which are facts about that gene — and no verdict.
+ */
+export const SINGLE_GENE_LOCUS = "Single gene locus";
+
+/** A locus of exactly one member gene — the case {@link SINGLE_GENE_LOCUS} describes. */
+export function isSingleGeneLocus(locus: Pick<Locus, "gene_count">): boolean {
+  return locus.gene_count === 1;
+}
+
 /** How a locus holds together, as the card states it: a short neutral chip and one sentence. */
 export interface TierStatement {
   /** The chip's words — a description, never a grade. An unknown tier's chip is its raw token. */
@@ -94,7 +111,8 @@ export function dominantDomainShare(locus: Locus): number | null {
 }
 
 /**
- * The tier as the card states it, or `null` where there is no tier (a singleton).
+ * The tier as the card states it, or `null` where there is no tier — and always for a single-gene locus, which the
+ * audit gives no tier and of which the card states none (`SINGLE_GENE_LOCUS`).
  *
  * ⚠ `mmseq@…` is parametric, so it is parsed rather than looked up. On a catalogue audited before
  * 2026-11-26 the share is `null` and the rung's DEFINITION was different (the 50 longest members, not a
@@ -105,7 +123,7 @@ export function collapseTierStatement(
   reference: Readonly<Record<string, PfamFamilyReference>>,
 ): TierStatement | null {
   const tier = locus.evidence.collapse_tier;
-  if (tier === null || tier === "") return null;
+  if (tier === null || tier === "" || isSingleGeneLocus(locus)) return null;
 
   const mmseqs = MMSEQS_TIER.exec(tier);
   if (mmseqs !== null) {
@@ -173,6 +191,8 @@ export function collapseTierStatement(
  *
  * ⛔ **No verdict word, whatever the share** (David, 2026-11-26): "82% carry PF00126 · 6% other
  * architectures · 12% no Pfam" is the whole statement. A part that is exactly zero is left out.
+ *
+ * ⛔ `null` for a single-gene locus, where every one of these is 100 % or 0 % of one gene (`SINGLE_GENE_LOCUS`).
  */
 export function pfamArchitectureFacts(
   locus: Locus,
@@ -182,6 +202,7 @@ export function pfamArchitectureFacts(
   const other = locus.pfam.other_architecture_gene_count;
   const annotated = locus.pfam.annotated_gene_count;
   const size = locus.gene_count;
+  if (isSingleGeneLocus(locus)) return null;
   if (domains === null || dominant === null || other === null || annotated === 0 || size === 0) return null;
   const parts = [
     `${percentKeepingSide(dominant / size, PFAM_SHARED_MIN_SHARE)} of genes carry ${dominantDomainsText(domains, reference)}`,

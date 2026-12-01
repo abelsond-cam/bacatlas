@@ -178,6 +178,8 @@ class Locus(Base):
     pfam_other_architecture_gene_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     #: The audit's own `pfam_shared` — the dominant set on MORE THAN 95 % of ALL genes
     #: (`dominant_domain_share > 0.95`). Read, never re-derived; the page shows it as a number only.
+    #: ⛔ NULL on a single-gene locus, whatever the audit wrote: one gene always shares its own set, and
+    #: the page judges nothing of a single gene (David, 2026-12-01; `catalogue_frames`).
     pfam_architecture_shared: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
     # ── evidence ──────────────────────────────────────────────────────────────────────────────

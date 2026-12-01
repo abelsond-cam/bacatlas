@@ -181,15 +181,8 @@ describe("⭐ the headline — what it is, then how good it is", () => {
 
   it("⛔ tells the two NO-THRESHOLD cases apart — they are opposite findings, not one dash", () => {
     // Measured on ecoli-nuna4: 5,896 loci carry no threshold — 5,427 singletons (no pair to align)
-    // and 469 multi-member loci MMseqs never grouped at any rung. One tooltip for both would merge
-    // "does not arise" with "alignment found nothing".
-    const singleton = mountHeadline({
-      gene_count: 1,
-      evidence: { ...locus().evidence, resolved_threshold: null },
-    });
-    expect(tileValues(singleton)[2]).toBe("—");
-    expect(singleton.findAll(".tile")[2]!.attributes("title")).toContain("no pair to align");
-
+    // and 469 multi-member loci MMseqs never grouped at any rung. A singleton has no identity tile at
+    // all (the next describe block); this tooltip is the second case's.
     const unaligned = mountHeadline({
       evidence: { ...locus().evidence, resolved_threshold: null, collapse_tier: "esm_only" },
     });
@@ -218,20 +211,33 @@ describe("⭐ the headline — what it is, then how good it is", () => {
     expect(tileValues(head)).toEqual(["100 | 97%", "1.03", "98%", "—", "—", "—"]);
   });
 
-  it("⛔ says `one member` for a singleton's cohesion, which is neither 0 nor a dash", () => {
-    // `within_similarity` is null for EXACTLY the singletons — 5,427 of 17,531 ecoli-nuna4 loci and
-    // 4,398 of 15,670 kp-nuna4 — and for no multi-member locus. A 0.0 would claim the members are
-    // unrelated; a dash would say the question was asked and missed.
+  it("⭐ a single-gene locus says so in ONE tile, in place of the four that compare members", () => {
+    // David, 2026-12-01: "A one-gene locus should just say, 'single gene locus'. With no judgement on pfam etc."
+    // kp-71k 52964 (zorC) showed identity `—`, synteny A5 `1.00` and `one member` twice — grades of nothing.
     const head = mountHeadline({
       gene_count: 1,
+      genome_count: 1,
+      named_gene_count: 1,
+      evidence: { ...locus().evidence, resolved_threshold: null, syntenic_a5: 1, collapse_tier: null },
       similarity: {
         esm: similarity({ within_similarity: null }),
         bacformer: similarity({ within_similarity: null }),
       },
     });
-    expect(tileValues(head).slice(4, 6)).toEqual(["one member", "one member"]);
-    // ⚠ And it is set as prose, not in the 19px number face, or it overflows three columns.
-    expect(head.findAll(".tile .v")[4]!.classes()).toContain("v-note");
+    expect(tileValues(head)).toEqual(["1 | 1.0%", "1.00", "Single gene locus"]);
+    expect(tileCaptions(head)).toEqual(["genes | of genomes", "copies per genome", "no pair to compare"]);
+    // ⚠ Set as prose, not in the 19px number face, or it overflows its column.
+    expect(head.findAll(".tile .v")[2]!.classes()).toContain("v-note");
+    expect(head.find(".inferred-note").text()).toBe("Name carried by its single gene");
+  });
+
+  it("⛔ a TWO-gene locus keeps all six tiles — the single-gene tile is for exactly one member", () => {
+    const head = mountHeadline({ gene_count: 2, genome_count: 2, named_gene_count: 2 });
+    expect(tileCaptions(head)).toEqual([
+      "genes | of genomes", "copies per genome", "sequence identity",
+      "synteny A5", "within cluster · Bacformer", "within cluster · ESM",
+    ]);  // prettier-ignore
+    expect(head.find(".inferred-note").text()).toBe("Name carried by all 2 member genes");
   });
 
   it("⛔ shows the within-cluster median ITSELF, never a rescaling against the floor", () => {
@@ -423,6 +429,42 @@ describe("⭐ families and names are ONE table", () => {
     expect(card.find(".lede").text()).toBe(
       "One UniRef50 family — this locus and the sequence family agree.",
     );
+  });
+
+  it("⭐ a single-gene locus says `Single gene locus.` and nothing that compares members", () => {
+    // David, 2026-12-01. kp-71k 52964 (zorC, PF15611 on its one gene, `architecture_shared` TRUE in the audit)
+    // read "One UniRef50 family — this locus and the sequence family agree", "Every one of these 1 genes already
+    // carries a gene name" and "Pfam: 100% of genes carry PF15611" — each a share of one gene.
+    const card = mountDiversity({
+      locus: {
+        gene_count: 1,
+        genome_count: 1,
+        named_gene_count: 1,
+        uniref50: { family_count: 1, major_family_count: 1, labelled_gene_count: 1, impurity: null, coverage: 1 },
+        pfam: {
+          annotated_gene_count: 1,
+          architecture_count: 1,
+          dominant_domains: "PF00126",
+          dominant_domain_gene_count: 1,
+          other_architecture_gene_count: 0,
+          architecture_shared: true,
+        },
+        // ⚠ A tier token the audit never writes on a singleton — set so that dropping the guard would show it.
+        evidence: { ...locus().evidence, collapse_tier: "pfam_shared", resolved_threshold: null },
+      },
+      families: [family({ gene_count: 1, named_gene_count: 1, pfam_annotated_gene_count: 1, modal_architecture: "PF00126" })],
+      symbols: [symbol("lysR", 1)],
+    });
+    expect(card.findAll(".lede").map((n) => n.text())).toEqual(["Single gene locus."]);
+    const text = card.text();
+    for (const judged of ["agree", "Pfam:", "carries a gene name", "Pfam-A domain", "architecture", "UniRef50 accession carries no name"]) {
+      expect(text).not.toContain(judged);
+    }
+    expect(card.find(".chip-row").exists()).toBe(false);
+    expect(card.find(".sym-vote").exists()).toBe(false);
+    // ⭐ The gene's own annotation stays: its UniRef50, linked, and its Pfam domain, chipped by name.
+    expect(card.find("a.acc-link").text()).toBe("UniRef50_P76362");
+    expect(card.findAll(".chip.pfam").map((n) => n.text())).toEqual(["HTH_1"]);
   });
 
   it("⛔ takes every share over the LOCUS SIZE, not the sum of the listed families", () => {
@@ -906,8 +948,8 @@ describe("⛔ not measurable is a SENTENCE, never a zero", () => {
       geneCount: 1,
       similarity: { bacformer: singleton(), esm: singleton() },
     });
-    expect(card.find(".sim-body .muted").text()).toContain(
-      "A single gene has no pair inside its locus",
+    expect(card.find(".sim-body .muted").text()).toBe(
+      "Single gene locus: there is no pair inside it and no neighbour of its own, so none of these is measurable.",
     );
     // ⛔ And no rails, no floor strip and no rank row — an absence is not a measurement of zero.
     expect(card.findAll(".pair")).toHaveLength(0);

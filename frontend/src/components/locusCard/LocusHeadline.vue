@@ -22,11 +22,21 @@
  *
  * ⛔ **NOT `seqid_coverage`.** That column is populated on 0 of 17,531 ecoli-nuna4 loci; tiling it
  * would print a dash on every locus in both catalogues.
+ *
+ * ⭐ **A single-gene locus has no second row** (David, 2026-12-01: *"A one-gene locus should just say, 'single
+ * gene locus'. With no judgement on pfam etc."*). Identity, synteny A5 and both within-cluster similarities
+ * compare members, and with one member they are `1.00`, a dash or "one member" — a grade where nothing was
+ * graded. The two WHAT tiles stay, and one tile says `SINGLE_GENE_LOCUS` in place of the four HOW GOOD ones.
  */
 import { computed } from "vue";
 
 import type { Locus, Representation } from "@/api/types";
-import { MMSEQS_GROUP_MIN_SHARE, collapseTierStatement } from "@/lib/evidenceVocabulary";
+import {
+  MMSEQS_GROUP_MIN_SHARE,
+  SINGLE_GENE_LOCUS,
+  collapseTierStatement,
+  isSingleGeneLocus,
+} from "@/lib/evidenceVocabulary";
 import { percentKeepingSide, sharePercent } from "@/lib/formatting";
 import { copiesPerGenome } from "@/lib/locusStatistics";
 import { prevalenceBandLabel, prevalenceBandShade } from "@/lib/prevalence";
@@ -50,29 +60,23 @@ function withinSimilarity(representation: Representation): number | null {
 }
 
 /**
- * ⛔ **`null` here is a MEASUREMENT, and it is only ever one thing.** `within_similarity` is null for
- * exactly the singletons — 5,427 of 17,531 ecoli-nuna4 loci and 4,398 of 15,670 kp-nuna4 loci — and
- * for **no** multi-member locus (measured against both catalogues, 2026-10-03). A `0.0` would claim
- * their members are unrelated and a dash would say the question was asked and missed; `one member`
- * says the question does not arise. `schemas/locus_browser.schema.md:244` makes the same point.
- *
- * A dash is still right where a whole representation is absent from a multi-member locus, which is
- * not measured rather than not applicable.
+ * ⛔ **`within_similarity` is null for exactly the singletons** — 5,427 of 17,531 ecoli-nuna4 loci and 4,398
+ * of 15,670 kp-nuna4 loci — and for **no** multi-member locus (measured against both catalogues, 2026-10-03).
+ * A singleton never reaches this tile: it gets the one `SINGLE_GENE_LOCUS` tile instead (David, 2026-12-01).
+ * So a dash here is a whole representation absent from a multi-member locus — not measured, never a `0.0`.
  */
 function withinTile(representation: Representation): { value: string; valueClass: string | null } {
   const value = withinSimilarity(representation);
   if (value !== null) return { value: value.toFixed(3), valueClass: null };
-  if (props.locus.gene_count === 1) return { value: "one member", valueClass: "v-note" };
   return { value: "—", valueClass: null };
 }
 
 /**
- * ⚠ **Two different absences, and the tooltip must say which.** Measured on ecoli-nuna4: 5,896 loci
- * carry no `resolved_threshold`, of which **5,427 are singletons** (one gene — there is no pair to
- * align) and **469 are multi-member loci MMseqs never grouped at any rung of the ladder**. Printing one
- * dash for both would merge "does not arise" with "alignment found nothing", which are opposite findings.
- * The second names its tier the way the evidence card does (`collapseTierStatement`'s chip) — never as
- * a verdict (David, 2026-11-26).
+ * ⚠ **Two different absences.** Measured on ecoli-nuna4: 5,896 loci carry no `resolved_threshold`, of which
+ * **5,427 are singletons** (one gene — there is no pair to align) and **469 are multi-member loci MMseqs never
+ * grouped at any rung of the ladder** — opposite findings. A singleton has no identity tile at all, only the
+ * `SINGLE_GENE_LOCUS` one (David, 2026-12-01), so this tooltip is only ever the second: it names the tier the
+ * way the evidence card does (`collapseTierStatement`'s chip) — never as a verdict (David, 2026-11-26).
  *
  * ⛔ **The 50-member cap is stated, never implied.** `resolved_threshold` is computed over at most
  * `FAMILY_MEMBER_CAP = 50` members, and 4,092 of 11,635 ecoli-nuna4 loci that have one sit at that
@@ -86,9 +90,6 @@ function withinTile(representation: Representation): { value: string; valueClass
 const identityTitle = computed(() => {
   const evidence = props.locus.evidence;
   if (evidence.resolved_threshold === null) {
-    if (props.locus.gene_count === 1) {
-      return "One member gene, so there is no pair to align — an identity threshold does not arise here.";
-    }
     const statement = collapseTierStatement(props.locus, {});
     return (
       "MMseqs grouped these members at no identity threshold on the ladder" +
@@ -130,7 +131,7 @@ type Tile = {
   title?: string;
 };
 
-const tiles = computed<Tile[]>(() => [
+const prevalenceTiles = computed<Tile[]>(() => [
   {
     // ⭐ "n genes | x % of genomes" (David, 2026-11-14) — the same pair the neighbourhood fan's apex
     // carries. A share alone hid how many genomes the neighbourhood browser is dividing at 71,435.
@@ -142,6 +143,9 @@ const tiles = computed<Tile[]>(() => [
     caption: "genes | of genomes",
   },
   { key: "copies", value: orDash(copies.value, (rho) => rho.toFixed(2)), caption: "copies per genome" },
+]);
+
+const qualityTiles = computed<Tile[]>(() => [
   {
     key: "identity",
     value: orDash(props.locus.evidence.resolved_threshold, (threshold) => sharePercent(threshold)),
@@ -156,6 +160,16 @@ const tiles = computed<Tile[]>(() => [
   { key: "bacformer-within", ...withinTile("bacformer"), caption: "within cluster · Bacformer" },
   { key: "esm-within", ...withinTile("esm"), caption: "within cluster · ESM" },
 ]);
+
+const tiles = computed<Tile[]>(() =>
+  isSingleGeneLocus(props.locus)
+    ? [
+        ...prevalenceTiles.value,
+        // ⛔ In place of identity, synteny A5 and the two within-cluster tiles — not four dashes or four `1.00`s.
+        { key: "single", value: SINGLE_GENE_LOCUS, caption: "no pair to compare", valueClass: "v-note" },
+      ]
+    : [...prevalenceTiles.value, ...qualityTiles.value],
+);
 
 /**
  * ⚠ The caveat sits BESIDE the name, not in the typography. A name rendered in a different weight
@@ -186,7 +200,9 @@ const nameProvenance = computed(() => {
       return named < total
         ? `Name inferred from ${named.toLocaleString()} of ${total.toLocaleString()} named ` +
             `${named === 1 ? "gene" : "genes"} — the other ${(total - named).toLocaleString()} carry no name`
-        : `Name carried by all ${total.toLocaleString()} member genes`;
+        : total === 1
+          ? "Name carried by its single gene"
+          : `Name carried by all ${total.toLocaleString()} member genes`;
     case "corroborated_symbol": {
       // ⭐ A thin vote (commonest name on < 1/5 of the genes) settled by the locus's other
       // annotation — kp 722: gumC ×1, wzc ×1, and PF23607 names wzc on all 100. Say which.

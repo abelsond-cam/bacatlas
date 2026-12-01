@@ -279,6 +279,37 @@ def test_the_whole_build_READS_each_new_column_into_its_locus_column(tmp_path):
     assert (untouched["pfam_dominant_domain_gene_count"] == 0).all()
 
 
+@requires_nuna
+@requires_artifacts
+def test_a_SINGLE_GENE_locus_is_stored_with_no_pfam_verdict_whatever_the_audit_wrote(tmp_path):
+    """⛔ David, 2026-12-01: *"A one-gene locus should just say, 'single gene locus'. With no judgement on pfam etc."*
+
+    The audit wrote `pfam_shared` TRUE on 30,605 of kp-71k's 59,842 singletons (one gene shares its own domain set)
+    and FALSE on the rest. Every locus is given TRUE here, so a singleton reading anything but NULL — and a
+    multi-gene locus reading anything but TRUE — is the ingest getting it wrong, not the fixture.
+    """
+    artifacts = redesigned_audit_artifacts("kp", tmp_path / "root")
+    concordance = pandas.read_csv(artifacts.pfam_concordance, sep="\t", dtype={"node": str},
+                                  converters={"dominant_domains": lambda v: v})  # fmt: skip
+    concordance["pfam_shared"] = True
+    concordance.to_csv(artifacts.pfam_concordance, sep="\t", index=False)
+
+    loci = catalogue_frames.build_catalogue_frames(artifacts).loci
+    single = loci["member_gene_count"] == 1
+    # Coverage, stated: both kinds present, and every locus read.
+    assert single.sum() > 1000 and (~single).sum() > 1000 and len(loci) == single.size
+    assert {_clean(v) for v in loci.loc[single, "pfam_architecture_shared"]} == {None}
+    assert {_clean(v) for v in loci.loc[~single, "pfam_architecture_shared"]} == {True}
+
+    # ⚠ And a singleton's cell is still READ: a malformed one is refused, never skipped because it is dropped.
+    first_single = str(loci.loc[single, "node"].iloc[0])
+    concordance["pfam_shared"] = concordance["pfam_shared"].astype(object)
+    concordance.loc[concordance["node"] == first_single, "pfam_shared"] = "yes"
+    concordance.to_csv(artifacts.pfam_concordance, sep="\t", index=False)
+    with pytest.raises(catalogue_frames.CatalogueFrameError, match="neither true nor false"):
+        catalogue_frames.build_catalogue_frames(artifacts)
+
+
 # ── the footer's two lists and the shell's counts of them ──────────────────────────────────────
 def _residual_fixture(session, seeded):
     """Eight loci, each separating one condition of the two lists from its neighbour."""

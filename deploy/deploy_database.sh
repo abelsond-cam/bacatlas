@@ -339,28 +339,48 @@ fi
 # ⛔ THE DISK MUST HOLD THE RESTORE, and this too is checked BEFORE anything is deleted.
 # `docker compose down -v` deletes the serving database first and restores second, so a restore that
 # runs out of disk destroys the live database and leaves nothing — the vintage gate above cannot see
-# that, and neither can the health check until it is too late. Measured on the 100-genome probe: the
-# restored database is ~4x the compressed dump (`pg_dump -Fc` emits bytea as hex and omits every
-# index), and a restore peaks at ~1.6x the finished database while WAL and the index builds overlap.
-# So the free space on the volume's disk must cover the dump itself plus FACTOR x its size, where the
-# factor defaults to 8 (= 1 + 4 x 1.6, rounded up) and is overridable for a cohort measured otherwise.
-factor="${BACATLAS_RESTORE_SIZE_FACTOR:-8}"
+# that, and neither can the health check until it is too late.
+#
+# ROOM = the free space on the volume's disk NOW + this site's own database volume, which `down -v` deletes
+# before the restore writes a byte. NEED = the dump x (1 + FACTOR), and FACTOR is 2 unless `.env` says otherwise.
+# ⛔ Until 2026-12-01 the room was the free space alone and FACTOR was 8 (= 1 + 4 x 1.6: a database ~4x its
+# dump, a restore peaking ~1.6x the database, both measured on the 100-genome probe). On the kp-71k host — a
+# 5.95 GB dump restored into an ~18.2 GB database, about 3x (`docker system df`, 2026-11-29) — that asked for
+# 54 GB beside the 18 GB database the deploy was itself about to delete, and both sites needed a hand override
+# to deploy at all. ⭐ David, 2026-12-01: count what the delete frees, factor 2 is the default, and "there should
+# be good reason to require more than that" — raise BACATLAS_RESTORE_SIZE_FACTOR only with a measurement.
+factor="${BACATLAS_RESTORE_SIZE_FACTOR:-2}"
 docker_root=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || echo /var/lib/docker)
 [ -d "$docker_root" ] || docker_root=/
 dump_kb=$(du -k "$dump" | cut -f1)
 free_kb=$(df -Pk "$docker_root" | awk 'NR==2 {print $4}')
+# ⚠ THIS site's volume only — the one `down -v` deletes, named above from `.env` — never the other site's,
+# which shares the disk and survives this deploy. Sized from inside a container, because its files belong to
+# the image's postgres user under a root-owned docker directory. No volume (a first deploy) frees nothing,
+# and a volume that cannot be sized is counted as freeing nothing, and says so.
+volume="${project}_pgdata"
+freed_kb=0
+freed_note="no volume yet: nothing to delete"
+if docker volume inspect "$volume" >/dev/null 2>&1; then
+  freed_kb=$(docker run --rm -v "$volume":/v:ro postgres:16 du -sk /v 2>/dev/null | cut -f1) || freed_kb=""
+  case "$freed_kb" in
+    ''|*[!0-9]*) freed_kb=0; freed_note="COULD NOT BE SIZED, so counted as 0" ;;
+    *) freed_note="deleted by down -v first" ;;
+  esac
+fi
+room_kb=$(( ${free_kb:-0} + freed_kb ))
 need_kb=$(( dump_kb * (factor + 1) ))
-if [ "${free_kb:-0}" -lt "$need_kb" ]; then
+room_line="$(( room_kb / 1024 )) MB = $(( ${free_kb:-0} / 1024 )) MB free on $docker_root + $(( freed_kb / 1024 )) MB in $volume ($freed_note)"
+if [ "$room_kb" -lt "$need_kb" ]; then
   echo "⛔ NOT ENOUGH DISK FOR THE RESTORE — refusing, and nothing has been deleted."
   echo "     dump            $(( dump_kb / 1024 )) MB at $dump"
   echo "     needed          $(( need_kb / 1024 )) MB  (dump x (1 + $factor); BACATLAS_RESTORE_SIZE_FACTOR=$factor)"
-  echo "     free            $(( ${free_kb:-0} / 1024 )) MB on $docker_root"
+  echo "     room            $room_line"
   echo "   A restore that fills the disk destroys the serving database and restores nothing. Free space"
-  echo "   first (old dumps under $dump_dir, docker system prune), or lower the factor only with a measured"
-  echo "   database:dump ratio for THIS cohort."
+  echo "   first (old dumps under $dump_dir, docker system prune)."
   exit 2
 fi
-echo "  disk    $(( ${free_kb:-0} / 1024 )) MB free on $docker_root for a $(( dump_kb / 1024 )) MB dump (x$((factor + 1)) needed)"
+echo "  disk    room $room_line, for a $(( dump_kb / 1024 )) MB dump (x$((factor + 1)) = $(( need_kb / 1024 )) MB needed)"
 
 base="${BACATLAS_PUBLIC_BASE:-/}"
 host="${BACATLAS_HTTP_BIND:-127.0.0.1}"

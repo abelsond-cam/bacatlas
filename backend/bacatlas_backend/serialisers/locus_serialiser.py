@@ -297,7 +297,8 @@ def serialise_locus_detail(detail: LocusDetail, names: ReferenceNames | None = N
                 # ⭐ The 2026-11-26 Pfam facts, each over ALL the locus's genes. `dominant_domains` is the
                 # commonest domain SET, accessions sorted and comma-joined (`""` = no gene annotated, a
                 # measurement); `architecture_shared` is the audit's own "more than 95 % of genes carry
-                # it". All four are `null` on a catalogue audited before 2026-11-26.
+                # it". All four are `null` on a catalogue audited before 2026-11-26, and `architecture_shared`
+                # on a single-gene locus ingested since 2026-12-01 (no verdict on one gene).
                 "dominant_domains": locus.pfam_dominant_domains,
                 "dominant_domain_gene_count": locus.pfam_dominant_domain_gene_count,
                 "other_architecture_gene_count": locus.pfam_other_architecture_gene_count,

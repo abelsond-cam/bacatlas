@@ -929,7 +929,19 @@ def build_catalogue_frames(
             None if not numpy.isfinite(float(value)) else int(value)
             for value in concordance_column(source_column, numpy.nan)
         ]
-    loci["pfam_architecture_shared"] = [_audit_bool(value) for value in concordance_column("pfam_shared", None)]
+    # ⛔ A SINGLE-GENE locus carries no Pfam verdict (David, 2026-12-01: *"A one-gene locus should just say, 'single
+    # gene locus'. With no judgement on pfam etc."*). One gene always shares its own domain set, so the audit wrote
+    # `pfam_shared` TRUE on every annotated singleton — 30,605 of kp-71k's 59,842, 3,071 of E. coli's 5,427 — and
+    # FALSE on the rest; its own counts already leave singletons out. Stored NULL: the question does not arise.
+    # ⚠ Every cell is still READ (`_audit_bool`), so a malformed one is refused on a singleton too.
+    loci["pfam_architecture_shared"] = [
+        None if size == 1 else shared
+        for size, shared in zip(
+            loci["member_gene_count"],
+            [_audit_bool(value) for value in concordance_column("pfam_shared", None)],
+            strict=True,
+        )
+    ]
     loci["cog_annotated_member_count"] = (
         cog["n_cog"].reindex(nodes).fillna(0).astype("int64").to_numpy() if len(cog) else 0
     )

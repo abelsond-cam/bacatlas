@@ -33,6 +33,7 @@ import type {
   Representation,
   SimilarityBaseline,
 } from "@/api/types";
+import { SINGLE_GENE_LOCUS } from "@/lib/evidenceVocabulary";
 import { percentileLabel, signedFixed } from "@/lib/locusStatistics";
 import {
   cardEstimator,
@@ -180,8 +181,9 @@ function rankValue(block: (typeof blocks.value)[number]): string {
  */
 const emptyReason = computed(() =>
   props.geneCount === 1
-    ? "A single gene has no pair inside its locus and no neighbour of its own, so none of these is " +
-      "measurable for it."
+    ? // ⭐ Named as the rest of the page names it (David, 2026-12-01), then why there is nothing to show.
+      `${SINGLE_GENE_LOCUS}: there is no pair inside it and no neighbour of its own, so none of these is ` +
+      "measurable."
     : "Not measurable for this locus.",
 );
 
