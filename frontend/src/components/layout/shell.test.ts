@@ -179,12 +179,15 @@ describe("⛔ the anchor box", () => {
     anchor.setAvailability(true);
     fetchGenomes.mockResolvedValue(
       success({
-        species_key: "ecoli", query: "", genome_count: 100, matched_genome_count: 100, truncated: true,
-        genomes: [{ sample_id: "SAMEA1", collection_genome_ordinal: 0, locus_count: 4_321, arrangement_locus_count: 4_300 }],
+        species_key: "ecoli", query: "SAMEA", genome_count: 100, matched_genome_count: 100, truncated: true,
+        genomes: [{ sample_id: "SAMEA1", collection_genome_ordinal: 0, locus_count: 4_321, arrangement_locus_count: 4_300, source_group: "atb" }],
       }),
     );
     const track = mount(AnchorGenomeBox, { props: { catalogueKey: asCatalogueKey("ecoli"), placement: "track" } });
     const sequence = mount(AnchorGenomeBox, { props: { catalogueKey: asCatalogueKey("ecoli"), placement: "sequence" } });
+    // ⚠ The box lists nothing until something is typed (David, 2026-12-02) — so type, then focus,
+    // which asks at once.
+    await track.find("input").setValue("SAMEA");
     await track.find("input").trigger("focus");
     await flushPromises();
     const rows = track.findAll(".anchor-hit");
@@ -202,10 +205,11 @@ describe("⛔ the anchor box", () => {
     useAnchorGenomeStore().setAvailability(true);
     fetchGenomes.mockResolvedValue(failure("not_found", "the server answered 404", 404));
     const box = mount(AnchorGenomeBox, { props: { catalogueKey: asCatalogueKey("ecoli"), placement: "track" } });
+    await box.find("input").setValue("SAMEA");
     await box.find("input").trigger("focus");
     await flushPromises();
     expect(box.find(".pop-error").text()).toContain("did not load");
-    expect(box.text()).not.toContain("No genome in this catalogue matches");
+    expect(box.text()).not.toContain("No matching genome assembly ID");
   });
 });
 

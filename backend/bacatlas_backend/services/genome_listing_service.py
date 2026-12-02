@@ -19,7 +19,14 @@ an empty query matches every genome. Two details carry that exactly:
   `upper()` agrees with both — so that side stays in SQL.
 
 ⚠ **Ordered by `collection_genome_ordinal`**, the order `meta.genomes` published and the dropdown
-listed. It is stored, never re-derived by sorting accessions.
+listed. It is stored, never re-derived by sorting accessions. ⭐ **A query ranks its matches first**
+(David, 2026-12-02: the anchor box is typed into, not scrolled): the genome whose ID IS the query,
+then those whose ID STARTS with it, then the rest — each tier in ordinal order. Without it,
+`SAMN0731272` put `SAMN07312724` wherever its ordinal fell among every ID containing those digits.
+
+⭐ **`GCA_` and `GCF_` name ONE assembly** (NCBI: the GenBank and RefSeq copies share the number), so
+a query starting with either matches both — a reader citing `GCA_000016305.1` finds the RefSeq genome
+the catalogue holds as `GCF_000016305.1_ASM1630v1_genomic`.
 
 ⭐ **Genomes now carry a SOURCE GROUP, and it is DERIVED, not stored** — see `GenomeSourceGroup`.
 The anchor control offers two lists because the cohort has two populations with different
@@ -32,9 +39,10 @@ re-ingest: both columns are already populated by `build_genome_set`.
 from __future__ import annotations
 
 import enum
+import re
 from dataclasses import dataclass, field
 
-from sqlalchemy import case, func, over, select
+from sqlalchemy import case, func, or_, over, select
 from sqlalchemy.orm import Session
 
 from bacatlas_backend.models.enumerations import SampleIdentifierKind
@@ -181,6 +189,24 @@ def count_genome_source_groups(
     return counts
 
 
+_ASSEMBLY_PREFIX = re.compile(r"^GC[AF]_")
+
+
+def query_needles(query: str) -> tuple[str, ...]:
+    """The upper-cased strings a genome's ID is matched against — one, or both NCBI prefixes.
+
+    ⭐ `GCA_` and `GCF_` are the GenBank and RefSeq copies of one assembly, so a query naming either
+    asks for both. Anything else is matched as typed (upper-cased, see the module docstring).
+    """
+    folded = query.strip().upper()
+    if not folded:
+        return ()
+    if _ASSEMBLY_PREFIX.match(folded):
+        rest = folded[3:]
+        return (f"GCA{rest}", f"GCF{rest}")
+    return (folded,)
+
+
 def list_genomes(
     session: Session,
     pangenome: Pangenome,
@@ -222,12 +248,22 @@ def list_genomes(
             & (GenomeCollectionMembership.genome_collection_id == pangenome.genome_collection_id),
         )
         .where(PangenomeGenomeLocusCount.pangenome_id == pangenome.pangenome_id)
-        .order_by(GenomeCollectionMembership.collection_genome_ordinal)
         .limit(limit)
     )
-    if trimmed:
+    needles = query_needles(trimmed)
+    if needles:
         # ⛔ Literal substring, case-folded as `anchorSearch` folds it — see the module docstring.
-        statement = statement.where(func.strpos(func.upper(Genome.sample_id), trimmed.upper()) > 0)
+        folded_id = func.upper(Genome.sample_id)
+        statement = statement.where(or_(*(func.strpos(folded_id, needle) > 0 for needle in needles)))
+        # ⭐ The ID that IS the query first, then those that START with it, then the rest.
+        rank = case(
+            (or_(*(folded_id == needle for needle in needles)), 0),
+            (or_(*(func.strpos(folded_id, needle) == 1 for needle in needles)), 1),
+            else_=2,
+        )
+        statement = statement.order_by(rank, GenomeCollectionMembership.collection_genome_ordinal)
+    else:
+        statement = statement.order_by(GenomeCollectionMembership.collection_genome_ordinal)
     if source_group is not None:
         statement = statement.where(SOURCE_GROUP_EXPRESSION == source_group.value)
 
