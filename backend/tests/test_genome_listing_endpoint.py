@@ -88,9 +88,11 @@ def test_an_empty_query_lists_EVERY_collection_genome_in_the_order_meta_genomes_
     # this assertion is what makes someone come here and say so. `source_group` was added
     # 2026-10-24 for the anchor control's two lists — `test_genome_source_groups.py` owns what it
     # MEANS; this line only records that the row carries it.
+    # `names` was added 2026-12-02 (the strain and isolate names the anchor box matches) — `test_genome_names.py` owns
+    # what it MEANS.
     assert set(body["genomes"][0]) == {
         "sample_id", "collection_genome_ordinal", "locus_count", "arrangement_locus_count",
-        "source_group",
+        "source_group", "names",
     }
 
 

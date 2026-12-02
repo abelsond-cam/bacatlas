@@ -158,13 +158,22 @@ def test_the_SEQUENCE_tab_is_four_statements(application):
 
 @pytest.mark.parametrize(
     "query",
-    [{"limit": 1}, {"limit": 1000}, {"q": "samea22", "limit": 1000}, {"q": "NOT-A-GENOME"}],
+    [
+        {"limit": 1},
+        {"limit": 1000},
+        {"q": "samea22", "limit": 1000},
+        {"q": "NOT-A-GENOME"},
+        # ⭐ A NAME query (2026-12-02): the names ride on each row as a correlated ARRAY and match by EXISTS, so a
+        # name search is the same one statement — no join that multiplies rows, no GROUP BY.
+        {"q": "eco 00", "limit": 1000},
+    ],
 )
 def test_an_anchor_picker_KEYSTROKE_is_two_statements_whatever_the_limit(application, query):
     """⛔ The per-genome counts are READ. Aggregated here they would be ~412 M rows per keystroke.
 
     One statement for the genomes — their matched count rides on every row via a window, so it does
-    not grow with the limit, the collection or the query — plus the species resolution.
+    not grow with the limit, the collection or the query — plus the species resolution. The genome's
+    names ride on the same statement.
     """
     report = _measure(application, "/api/v1/species/ecoli/genomes", **query)
     report.assert_at_most(1 + SPECIES_RESOLUTION, what="one anchor-picker keystroke, at the route")

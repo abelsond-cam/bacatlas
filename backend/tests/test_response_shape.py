@@ -54,7 +54,9 @@ from bacatlas_backend.models.pathogen_species import PathogenSpecies
 #: 9 (2026-11-26): the card states the audit's numbers, not its verdicts — `pfam.concordance_class` removed,
 #: the four Pfam facts and the three evidence numbers added, the shell's `residual_locus_counts` added and the
 #: residual lists renamed. Pinned in `test_the_locus_card_carries_the_2026_11_26_FACTS_and_NOT_the_verdict`.
-EXPECTED_RESPONSE_SHAPE_VERSION = 9
+#: 10 (2026-12-02): each genome-listing row gained `names` — the strain and isolate names the anchor box matches.
+#: Pinned in `test_genome_listing_endpoint` (the row's exact key set).
+EXPECTED_RESPONSE_SHAPE_VERSION = 10
 
 #: Key paths whose CHILDREN are data rather than shape — walked to, never walked into.
 #: ⚠ Each is a map whose keys are values: band names, metric names, anchor source groups. Walking

@@ -180,7 +180,7 @@ describe("⛔ the anchor box", () => {
     fetchGenomes.mockResolvedValue(
       success({
         species_key: "ecoli", query: "SAMEA", genome_count: 100, matched_genome_count: 100, truncated: true,
-        genomes: [{ sample_id: "SAMEA1", collection_genome_ordinal: 0, locus_count: 4_321, arrangement_locus_count: 4_300, source_group: "atb" }],
+        genomes: [{ sample_id: "SAMEA1", collection_genome_ordinal: 0, locus_count: 4_321, arrangement_locus_count: 4_300, source_group: "atb", names: [] }],
       }),
     );
     const track = mount(AnchorGenomeBox, { props: { catalogueKey: asCatalogueKey("ecoli"), placement: "track" } });

@@ -6,9 +6,11 @@ box by walking its whole membership index. Here the filter is one statement and 
 from `pangenome_genome_locus_count`, which ingest wrote — never aggregated per request, because the
 aggregate is over ~412 M membership rows at the design target and this runs on every keystroke.
 
-⛔ **The query means what `anchorSearch` meant** (`app.js::anchorSearch`): the query is trimmed and
-upper-cased, a genome matches when its upper-cased accession CONTAINS it as a literal substring, and
-an empty query matches every genome. Two details carry that exactly:
+⛔ **On the ACCESSION, the query means what `anchorSearch` meant** (`app.js::anchorSearch`): the query is
+trimmed and upper-cased, a genome matches when its upper-cased accession CONTAINS it as a literal substring,
+and an empty query matches every genome. ⭐ Since 2026-12-02 a genome ALSO matches by a name (below), which
+`anchorSearch` never did — so the served list is a superset of the page's. Two details carry the accession
+half exactly:
 
 * **`strpos`, not `LIKE`.** `%` and `_` are wildcards to `LIKE` and plain characters to `indexOf`, so
   a `LIKE` needs escaping to mean the same thing (`locus_search_service` does it); `strpos` is a
@@ -28,6 +30,11 @@ then those whose ID STARTS with it, then the rest — each tier in ordinal order
 a query starting with either matches both — a reader citing `GCA_000016305.1` finds the RefSeq genome
 the catalogue holds as `GCF_000016305.1_ASM1630v1_genomic`.
 
+⭐ **A genome is found by its NAMES too** (David, 2026-12-02: lab members know MGH78578 and KPNIH1, not their
+accessions). `genome_name` holds each genome's BioSample strain and isolate names; the query, folded by
+`fold_genome_name`, matches a name's folded key as a substring, and an exact or leading match ranks with an exact or
+leading ID. The names ride on every row, so the box can show which name matched.
+
 ⭐ **Genomes now carry a SOURCE GROUP, and it is DERIVED, not stored** — see `GenomeSourceGroup`.
 The anchor control offers two lists because the cohort has two populations with different
 properties: ~4,000 complete long-read NCBI genomes (short enough to browse) and ~75,000
@@ -42,12 +49,14 @@ import enum
 import re
 from dataclasses import dataclass, field
 
-from sqlalchemy import case, func, or_, over, select
+from sqlalchemy import case, func, literal, or_, over, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from bacatlas_backend.models.enumerations import SampleIdentifierKind
 from bacatlas_backend.models.genome import Genome
 from bacatlas_backend.models.genome_collection import GenomeCollectionMembership
+from bacatlas_backend.models.genome_name import GenomeName, fold_genome_name
 from bacatlas_backend.models.pangenome import Pangenome
 from bacatlas_backend.models.pangenome_genome_locus_count import PangenomeGenomeLocusCount
 
@@ -107,6 +116,9 @@ class ListedGenome:
     arrangement_locus_count: int
     #: Which of the anchor control's lists this genome belongs in. Derived — see `GenomeSourceGroup`.
     source_group: GenomeSourceGroup
+    #: ⭐ The names a lab calls it by (`genome_name`: its BioSample's strain, isolate, …), in load order; empty
+    #: where its BioSample names none. Shown beside the ID, and matched by the query as well as the ID.
+    names: tuple[str, ...] = ()
 
 
 @dataclass
@@ -216,7 +228,7 @@ def list_genomes(
     source_group: GenomeSourceGroup | None = None,
     group_counts: dict[GenomeSourceGroup, int] | None = None,
 ) -> GenomeListing:
-    """Every genome of the pangenome's collection whose accession contains `query` — ONE statement.
+    """Every genome of the pangenome's collection whose accession or NAME contains `query` — ONE statement.
 
     ⭐ `count(*) OVER ()` is evaluated before `LIMIT`, so the number of matches rides on every row the
     limit keeps and the statement count does not grow with the limit, the collection or the query.
@@ -229,16 +241,23 @@ def list_genomes(
 
     ⚠ `group_counts` is passed IN rather than computed here, because computing it needs a `GROUP BY`
     this route is asserted not to contain. `count_genome_source_groups` is the shell's job.
+
+    ⚠ **Shaped for the planner, measured on kp-71k** (71,435 genomes, 52,334 names; 2026-12-02): the name tests are
+    uncorrelated `IN` subqueries (one hashed scan each), and the names array is computed OUTSIDE the limit. With both
+    inside, the plan was costed in the millions, Postgres JIT-compiled it, and a keystroke took 0.35–2 s for a query
+    that runs in 0.05–0.27 s; shaped like this, 0.17–0.31 s with no JIT, as the accession-only search was.
     """
     trimmed = (query or "").strip()
     matched = over(func.count())
-    statement = (
+    rank = literal(2)
+    inner = (
         select(
+            Genome.genome_id,
             Genome.sample_id,
             GenomeCollectionMembership.collection_genome_ordinal,
             PangenomeGenomeLocusCount.locus_count,
             PangenomeGenomeLocusCount.arrangement_locus_count,
-            matched,
+            matched.label("matched"),
             SOURCE_GROUP_EXPRESSION.label("source_group"),
         )
         .join(Genome, Genome.genome_id == PangenomeGenomeLocusCount.genome_id)
@@ -248,24 +267,56 @@ def list_genomes(
             & (GenomeCollectionMembership.genome_collection_id == pangenome.genome_collection_id),
         )
         .where(PangenomeGenomeLocusCount.pangenome_id == pangenome.pangenome_id)
-        .limit(limit)
     )
     needles = query_needles(trimmed)
     if needles:
         # ⛔ Literal substring, case-folded as `anchorSearch` folds it — see the module docstring.
         folded_id = func.upper(Genome.sample_id)
-        statement = statement.where(or_(*(func.strpos(folded_id, needle) > 0 for needle in needles)))
-        # ⭐ The ID that IS the query first, then those that START with it, then the rest.
-        rank = case(
-            (or_(*(folded_id == needle for needle in needles)), 0),
-            (or_(*(func.strpos(folded_id, needle) == 1 for needle in needles)), 1),
-            else_=2,
-        )
-        statement = statement.order_by(rank, GenomeCollectionMembership.collection_genome_ordinal)
-    else:
-        statement = statement.order_by(GenomeCollectionMembership.collection_genome_ordinal)
+        id_matches = [func.strpos(folded_id, needle) > 0 for needle in needles]
+        id_is = [folded_id == needle for needle in needles]
+        id_starts = [func.strpos(folded_id, needle) == 1 for needle in needles]
+        # ⭐ A NAME matches on its folded key (`fold_genome_name`, the ingest's own fold): "MGH78578", "mgh 78578" and
+        # "MGH-78578" all find "ATCC 700721; MGH 78578". ⛔ A query that folds to nothing (`%`, `_`) searches no
+        # name — every key contains the empty string.
+        name_key = fold_genome_name(trimmed)
+        if name_key:
+
+            def named(condition):
+                # ⚠ `genome_id IN (uncorrelated subquery)`, which Postgres runs ONCE as a hashed subplan — not a
+                # correlated EXISTS per genome (measured on kp-71k, 2026-12-02: see `list_genomes`' docstring).
+                return Genome.genome_id.in_(select(GenomeName.genome_id).where(condition))
+
+            id_matches.append(named(func.strpos(GenomeName.name_key, name_key) > 0))
+            id_is.append(named(GenomeName.name_key == name_key))
+            id_starts.append(named(func.strpos(GenomeName.name_key, name_key) == 1))
+        inner = inner.where(or_(*id_matches))
+        # ⭐ The genome whose ID or name IS the query first, then those that START with it, then the rest.
+        rank = case((or_(*id_is), 0), (or_(*id_starts), 1), else_=2)
     if source_group is not None:
-        statement = statement.where(SOURCE_GROUP_EXPRESSION == source_group.value)
+        inner = inner.where(SOURCE_GROUP_EXPRESSION == source_group.value)
+    top = (
+        inner.add_columns(rank.label("rank"))
+        .order_by(rank, GenomeCollectionMembership.collection_genome_ordinal)
+        .limit(limit)
+        .subquery("top")
+    )
+    # ⭐ The names of the rows the limit KEPT — a correlated ARRAY over at most `limit` rows, outside the limit. Inside
+    # it, the planner costed the subquery for every one of 71,435 genomes, crossed `jit_above_cost` and spent ~0.8 s
+    # compiling a 0.27 s query (kp-71k, 2026-12-02). One statement either way, no GROUP BY (`test_route_cost`).
+    names = (
+        select(func.array_agg(aggregate_order_by(GenomeName.name, GenomeName.genome_name_id)))
+        .where(GenomeName.genome_id == top.c.genome_id)
+        .scalar_subquery()
+    )
+    statement = select(
+        top.c.sample_id,
+        top.c.collection_genome_ordinal,
+        top.c.locus_count,
+        top.c.arrangement_locus_count,
+        top.c.matched,
+        top.c.source_group,
+        names.label("names"),
+    ).order_by(top.c.rank, top.c.collection_genome_ordinal)  # ⚠ SQL gives a subquery's rows NO order: keep this
 
     rows = session.execute(statement).all()
     return GenomeListing(
@@ -281,7 +332,8 @@ def list_genomes(
                 locus_count=locus_count,
                 arrangement_locus_count=arrangement_locus_count,
                 source_group=GenomeSourceGroup(group_value),
+                names=tuple(names or ()),
             )
-            for sample_id, ordinal, locus_count, arrangement_locus_count, _, group_value in rows
+            for sample_id, ordinal, locus_count, arrangement_locus_count, _, group_value, names in rows
         ],
     )

@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { genomeIdLabel, genomeKindLabel } from "@/lib/genomeIdentifiers";
+import { genomeIdLabel, genomeKindLabel, genomeNamesLabel } from "@/lib/genomeIdentifiers";
+
+describe("genomeNamesLabel", () => {
+  it.each([
+    [[], ""],
+    [undefined, ""],
+    [["KPNIH1"], "KPNIH1"],
+    [["ATCC 700721", "MGH 78578"], "ATCC 700721 · MGH 78578"],
+    [["KP13", "K-13", "Kp 13"], "KP13 · K-13 · +1"],
+  ] as const)("%j → %s", (names, label) => {
+    expect(genomeNamesLabel(names)).toBe(label);
+  });
+
+  it("puts the names the query MATCHED first, so a match on a third name is not hidden behind +1", () => {
+    const names = ["SB6814", "4891562", "ATCC:13883"];
+    expect(genomeNamesLabel(names)).toBe("SB6814 · 4891562 · +1");
+    expect(genomeNamesLabel(names, "atcc 13883")).toBe("ATCC:13883 · SB6814 · +1");
+    expect(genomeNamesLabel(names, "nothing")).toBe("SB6814 · 4891562 · +1");
+  });
+});
 
 describe("genomeIdLabel", () => {
   it.each([

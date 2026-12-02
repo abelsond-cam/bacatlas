@@ -1003,6 +1003,9 @@ export interface GenomeRow {
   readonly arrangement_locus_count: number;
   /** Derived server-side from the key form + the completeness flag; never a stored column. */
   readonly source_group: GenomeSourceGroup;
+  /** The names a lab calls it by — its BioSample's strain, isolate, culture collection, or a curated synonym
+   *  (`["ATCC 700721", "MGH 78578"]`). `[]` where none. The query matches these as well as the ID. */
+  readonly names: readonly string[];
 }
 
 /** `GET /species/{key}/genomes?q=` — replaces the resident `meta.genomes` + `anchorSearch`. */

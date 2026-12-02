@@ -1092,7 +1092,12 @@ describe.each(SPECIES_KEYS)("%s", (speciesKey) => {
         expect(genome.arrangement_locus_count).toBeLessThanOrEqual(genome.locus_count);
         // …and per LOCUS: a genome at ρ > 1 counted per gene would exceed the catalogue.
         expect(genome.locus_count).toBeLessThanOrEqual(recorded.species.pangenome.locus_count);
+        // ⭐ Its names (2026-12-02): always an array — `[]` for a genome with none — of non-blank strings.
+        expect(Array.isArray(genome.names)).toBe(true);
+        for (const name of genome.names) expect(name.trim()).not.toBe("");
       }
+      // The recording must exercise a NAMED genome, or the row's names element is never rendered from real bytes.
+      expect(list.genomes.some((genome) => genome.names.length > 0)).toBe(true);
       const ordinals = list.genomes.map((genome) => genome.collection_genome_ordinal);
       expect(ordinals).toEqual([...ordinals].sort((a, b) => a - b));
     });

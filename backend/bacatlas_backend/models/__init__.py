@@ -13,6 +13,7 @@ from bacatlas_backend.models.genome_collection import (  # noqa: F401
 )
 from bacatlas_backend.models.genome_genes import GenomeGenes  # noqa: F401
 from bacatlas_backend.models.genome_locus_assignment import GenomeLocusAssignment  # noqa: F401
+from bacatlas_backend.models.genome_name import GenomeName  # noqa: F401
 from bacatlas_backend.models.intergenic_gap import IntergenicGap, IntergenicGapFeature  # noqa: F401
 from bacatlas_backend.models.locus import Locus  # noqa: F401
 from bacatlas_backend.models.locus_annotation import (  # noqa: F401
@@ -55,6 +56,7 @@ __all__ = [
     "GenomeContig",
     "GenomeGenes",
     "GenomeLocusAssignment",
+    "GenomeName",
     "IntergenicGap",
     "IntergenicGapFeature",
     "Locus",

@@ -49,6 +49,7 @@ from bacatlas_backend.ingest.ingest_genome_locus_counts import GENOME_LOCUS_COUN
 from bacatlas_backend.ingest.published_catalogues import catalogue as published_catalogue
 from bacatlas_backend.models.genome import Genome
 from bacatlas_backend.models.genome_collection import GenomeCollectionMembership
+from bacatlas_backend.models.genome_name import fold_genome_name
 from bacatlas_backend.models.locus import Locus
 from bacatlas_backend.models.locus_arrangement import LocusArrangement
 from bacatlas_backend.models.pangenome import Pangenome
@@ -583,7 +584,18 @@ def test_T4_the_genome_query_lists_exactly_what_the_dropdown_listed(parity, clie
             f"/api/v1/species/{parity.species_key}/genomes",
             query_string={"q": entry["query"], "limit": 1000},
         ).get_json()
-        listed = [genome["sample_id"] for genome in served["genomes"]]
-        if listed != entry["listed"] or served["matched_genome_count"] != len(entry["listed"]):
-            differing.append((entry["query"], len(listed), len(entry["listed"])))
+        # ⭐ Since 2026-12-02 a genome also matches by a NAME, which `anchorSearch` never did. So the page's list is
+        # the served rows matched by ACCESSION — exactly, in order — and every other served row must be a name match.
+        needle = entry["query"].strip().upper()
+        by_accession = [g["sample_id"] for g in served["genomes"] if needle in g["sample_id"].upper()]
+        key = fold_genome_name(entry["query"])
+        by_name_only = [g for g in served["genomes"] if needle not in g["sample_id"].upper()]
+        unexplained = [
+            g["sample_id"]
+            for g in by_name_only
+            if not (key and any(key in fold_genome_name(name) for name in g["names"]))
+        ]
+        if (by_accession != entry["listed"] or unexplained
+                or served["matched_genome_count"] != len(served["genomes"])):  # fmt: skip
+            differing.append((entry["query"], len(by_accession), len(entry["listed"]), unexplained[:3]))
     assert not differing, differing

@@ -7,7 +7,8 @@
  * ⭐ *"in that popup you have to scroll down the list (of 70,000 genomes). Completely unusable.
  * Instead, it should allow the user to type in an assembly and bring up the ones matching … and say
  * 'No matching genome assembly ID' if the typing doesn't match. You should be able to type in one
- * place regardless of it being ATB or refseq and auto-resolve the types."*
+ * place regardless of it being ATB or refseq and auto-resolve the types."* The same day the box learned
+ * names (MGH78578, KPNIH1), so the miss says "… or strain name".
  *
  * ⛔ So: nothing is listed until something is typed; one request covers every kind of genome (no
  * source-group filter is ever sent); each row says its kind; and a miss says exactly that sentence.
@@ -21,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { failure, success } from "@/api/result";
 import { asCatalogueKey, type GenomeSourceGroup } from "@/api/types";
 import AnchorGenomeBox from "@/components/anchor/AnchorGenomeBox.vue";
-import { NO_MATCH_SENTENCE, TYPE_TO_SEARCH_SENTENCE } from "@/lib/genomeIdentifiers";
+import { foldGenomeName, NO_MATCH_SENTENCE, TYPE_TO_SEARCH_SENTENCE } from "@/lib/genomeIdentifiers";
 import { useAnchorGenomeStore } from "@/stores/anchorGenomeStore";
 
 const api = vi.hoisted(() => ({ fetchGenomes: vi.fn() }));
@@ -40,20 +41,34 @@ const GENOMES: ReadonlyArray<[string, GenomeSourceGroup]> = [
   ["GCA_003855335.1_ASM385533v1_genomic", "ncbi_draft"],
 ];
 
-function row(sampleId: string, group: GenomeSourceGroup) {
+function row(sampleId: string, group: GenomeSourceGroup, names: readonly string[] = []) {
   return {
     sample_id: sampleId,
     collection_genome_ordinal: 0,
     locus_count: 4866,
     arrangement_locus_count: 4800,
     source_group: group,
+    names,
   };
 }
+
+/** The names each genome's BioSample gives it (the real ones, for the two David named). */
+const NAMES: Readonly<Record<string, readonly string[]>> = {
+  SAMN07312724: ["KPNIH1"],
+  "GCF_000016305.1_ASM1630v1_genomic": ["ATCC 700721", "MGH 78578"],
+};
+
+const fold = foldGenomeName;
 
 /** The listing endpoint: a case-insensitive substring over EVERY genome, echoing the query. */
 function serving(options: { matched?: number } = {}) {
   api.fetchGenomes.mockImplementation(async (_catalogue: string, query: string) => {
-    const hits = GENOMES.filter(([id]) => id.toUpperCase().includes(query.toUpperCase()));
+    const key = fold(query);
+    const hits = GENOMES.filter(
+      ([id]) =>
+        id.toUpperCase().includes(query.toUpperCase()) ||
+        (key !== "" && (NAMES[id] ?? []).some((name) => fold(name).includes(key))),
+    );
     return success({
       species_key: "kp",
       query,
@@ -61,7 +76,7 @@ function serving(options: { matched?: number } = {}) {
       matched_genome_count: options.matched ?? hits.length,
       truncated: (options.matched ?? hits.length) > hits.length,
       source_group: null,
-      genomes: hits.map(([id, group]) => row(id, group)),
+      genomes: hits.map(([id, group]) => row(id, group, NAMES[id] ?? [])),
     });
   });
 }
@@ -140,14 +155,35 @@ describe("typing", () => {
       ["GCF_000016305.1", "RefSeq"],
       ["GCA_003855335.1", "GenBank"],
     ]);
-    // ⚠ The stem is still there to be read, as the row's title.
-    expect(genomeRows(box)[2]!.attributes("title")).toBe("GCF_000016305.1_ASM1630v1_genomic");
+    // ⚠ The stem is still there to be read, at the head of the row's title.
+    expect(genomeRows(box)[2]!.attributes("title")).toMatch(/^GCF_000016305\.1_ASM1630v1_genomic( · |$)/);
+  });
+
+  it("⭐ finds a genome by the NAME a lab calls it, and the row shows the names", async () => {
+    serving();
+    const box = await openBox();
+    await type(box, "mgh 78578");
+
+    const rows = genomeRows(box);
+    expect(rows.map((hit) => hit.find(".anchor-id").text())).toEqual(["GCF_000016305.1"]);
+    // ⭐ The name that MATCHED first — the row shows why it is there.
+    expect(rows[0]!.find(".anchor-names").text()).toBe("MGH 78578 · ATCC 700721");
+    expect(rows[0]!.attributes("title")).toBe("GCF_000016305.1_ASM1630v1_genomic · ATCC 700721 · MGH 78578");
+  });
+
+  it("a genome with no name shows no names element", async () => {
+    serving();
+    const box = await openBox();
+    await type(box, "SAMN0731272");
+
+    const rows = genomeRows(box);
+    expect(rows.map((hit) => hit.find(".anchor-names").exists())).toEqual([true, false]);
   });
 
   it(`says exactly "${NO_MATCH_SENTENCE}" when nothing matches`, async () => {
     serving();
     const box = await openBox();
-    await type(box, "MGH78578");
+    await type(box, "NTUH-K2044");
 
     expect(genomeRows(box).length).toBe(0);
     expect(box.find(".anchor-none").text()).toBe(NO_MATCH_SENTENCE);

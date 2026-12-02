@@ -14,6 +14,11 @@
  * first. This replaces the 2026-10-24 group tabs, which made a reader choose the population before
  * they could search it.
  *
+ * ⭐ **And by NAME** (David, the same day: *"lab members only know them by the canonical names"*).
+ * The server matches what is typed against each genome's BioSample strain / isolate names too —
+ * "MGH78578" finds GCF_000016305.1 — and every row shows its names beside its ID, so a reader sees
+ * WHY a row matched.
+ *
  * ⭐ **The search idiom** — input → a list of buttons, ArrowUp/Down/Enter, `mousedown` prevented so
  * blur cannot beat the click, a short close delay on blur. The cursor runs from −1, the "most common
  * arrangement" row, which is ALWAYS first: it is the off switch, and an off switch a reader has to
@@ -31,6 +36,7 @@ import type { CatalogueKey, GenomeListResponse } from "@/api/types";
 import {
   genomeIdLabel,
   genomeKindLabel,
+  genomeNamesLabel,
   NO_MATCH_SENTENCE,
   TYPE_TO_SEARCH_SENTENCE,
 } from "@/lib/genomeIdentifiers";
@@ -247,12 +253,13 @@ onBeforeUnmount(cancelPending);
             type="button"
             class="anchor-hit"
             role="option"
-            :title="genome.sample_id"
+            :title="[genome.sample_id, ...(genome.names ?? [])].join(' · ')"
             :aria-selected="current !== null && index === cursor ? 'true' : 'false'"
             @mousedown.prevent
             @click="choose(genome.sample_id)"
           >
             <span class="anchor-id">{{ genomeIdLabel(genome.sample_id) }}</span>
+            <span v-if="genome.names?.length" class="anchor-names">{{ genomeNamesLabel(genome.names, typed) }}</span>
             <span class="anchor-kind">{{ genomeKindLabel(genome.sample_id, genome.source_group) }}</span>
             <!-- ⚠ `locus_count` — loci where this genome has a GENE. Per LOCUS. -->
             <span class="anchor-n">{{ genome.locus_count.toLocaleString() }} loci</span>

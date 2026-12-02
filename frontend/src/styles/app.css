@@ -2833,18 +2833,33 @@ td.fam-sym {
     overflow: visible;
 }
 
-/* The accession takes the room; the kind and the count sit at the right. */
+/* The accession, then its names beside it taking the room; the kind and the count sit at the right. */
 .anchor-hit .anchor-id {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-/* ATB / RefSeq / GenBank — what kind of genome the row is, so the reader never picks a list first. */
+/* The names a lab calls the genome by (strain, isolate) — beside the ID, so a name match shows why it matched.
+   ⚠ They take the room the ID leaves and ellipsise; the full list is the row's title. */
+.anchor-hit .anchor-names {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--ink-2);
+}
+
+/* ATB / RefSeq / GenBank — what kind of genome the row is, so the reader never picks a list first.
+   ⚠ `margin-left: auto` keeps it at the right edge on a row with NO names element to push it there. */
 .anchor-hit .anchor-kind {
     flex: none;
+    margin-left: auto;
     font-family: inherit;
     font-size: 10.5px;
     color: var(--ink-2);

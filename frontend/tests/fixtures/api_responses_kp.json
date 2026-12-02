@@ -6,6 +6,7 @@
     "arrangement_locus_count": 5297,
     "collection_genome_ordinal": 0,
     "locus_count": 5322,
+    "names": [],
     "sample_id": "SAMN03892119",
     "source_group": "atb"
    },
@@ -13,6 +14,7 @@
     "arrangement_locus_count": 5259,
     "collection_genome_ordinal": 1,
     "locus_count": 5272,
+    "names": [],
     "sample_id": "SAMN03892120",
     "source_group": "atb"
    },
@@ -20,6 +22,7 @@
     "arrangement_locus_count": 5306,
     "collection_genome_ordinal": 2,
     "locus_count": 5326,
+    "names": [],
     "sample_id": "SAMN03892126",
     "source_group": "atb"
    },
@@ -27,6 +30,9 @@
     "arrangement_locus_count": 5389,
     "collection_genome_ordinal": 3,
     "locus_count": 5411,
+    "names": [
+     "AR_0003"
+    ],
     "sample_id": "SAMN04014844",
     "source_group": "atb"
    },
@@ -34,6 +40,9 @@
     "arrangement_locus_count": 5337,
     "collection_genome_ordinal": 4,
     "locus_count": 5352,
+    "names": [
+     "AR_0004"
+    ],
     "sample_id": "SAMN04014845",
     "source_group": "atb"
    }

@@ -6,6 +6,7 @@
     "arrangement_locus_count": 4830,
     "collection_genome_ordinal": 0,
     "locus_count": 4866,
+    "names": [],
     "sample_id": "SAMEA103923484",
     "source_group": "atb"
    },
@@ -13,6 +14,9 @@
     "arrangement_locus_count": 5052,
     "collection_genome_ordinal": 1,
     "locus_count": 5088,
+    "names": [
+     "ECO0052"
+    ],
     "sample_id": "SAMEA2204280",
     "source_group": "atb"
    },
@@ -20,6 +24,9 @@
     "arrangement_locus_count": 4874,
     "collection_genome_ordinal": 2,
     "locus_count": 4898,
+    "names": [
+     "ECO0076"
+    ],
     "sample_id": "SAMEA2204304",
     "source_group": "atb"
    },
@@ -27,6 +34,9 @@
     "arrangement_locus_count": 4996,
     "collection_genome_ordinal": 3,
     "locus_count": 5025,
+    "names": [
+     "ECO0111"
+    ],
     "sample_id": "SAMEA2204339",
     "source_group": "atb"
    },
@@ -34,6 +44,9 @@
     "arrangement_locus_count": 4974,
     "collection_genome_ordinal": 4,
     "locus_count": 4996,
+    "names": [
+     "ECO0270"
+    ],
     "sample_id": "SAMEA2204487",
     "source_group": "atb"
    }

@@ -207,6 +207,23 @@ its loci and it is reset to `not_loaded`; but if ANOTHER catalogue's predictions
 reload is refused before the frame build, naming that catalogue and the `--clear-served-annotations`
 command that clears it. Load them again after the reload.
 
+Then **the names a lab calls each genome by** — so the anchor box finds MGH78578 (`GCF_000016305.1`) or KPNIH1
+(`SAMN07312724`) by name (David, 2026-12-02). nuna's `nuna.tl.locus_browser.fetch_genome_strain_names` writes one TSV
+per catalogue (`sample_id`, `field`, `name`, …): each genome's BioSample `strain`, `isolate` and `culture_collection`,
+plus a short curated synonym list. The stage belongs to no catalogue and no run, and REPLACES `genome_name` with
+exactly the files it is given — so give it every catalogue's file in one call:
+
+```bash
+.venv/bin/python -m bacatlas_backend.ingest --stage genome-names \
+  --genome-names /path/to/kp71k_genome_names.tsv /path/to/ecoli_genome_names.tsv
+```
+
+A genome is keyed by its `sample_id`, or by an NCBI assembly's bare accession (`bare_accession`). ⛔ Refused whole,
+with every problem named: a missing column, a blank cell, or more than 1 % of the files' genomes absent from this
+database (the wrong file or the wrong database). Each name is stored with `name_key` = `fold_genome_name(name)`
+(lower-case, letters and digits only); the listing folds the query the same way, so "mgh 78578" finds
+"ATCC 700721; MGH 78578". A name said twice for one genome is one row; a name that folds to nothing is dropped.
+
 ## The API
 
 | endpoint | replaces |

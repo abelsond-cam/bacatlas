@@ -38,6 +38,7 @@ from bacatlas_backend.ingest.ingest_genome_gene_table import (
     ingest_one_genome,
     read_genome_inputs,
 )
+from bacatlas_backend.ingest.ingest_genome_names import GenomeNamesRefused, load_genome_names
 from bacatlas_backend.ingest.ingest_locus_catalogue import ingest_locus_catalogue
 from bacatlas_backend.ingest.ingest_pangenome_run import catalogue_key_for, ingest_pangenome_run
 from bacatlas_backend.ingest.ingest_pathogen_species import ingest_pathogen_species
@@ -579,7 +580,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-id", default=None, help="the assignment stem")
     parser.add_argument("--database-url", default=os.environ.get("BACATLAS_DATABASE_URL"))
     parser.add_argument("--stage",
-                        choices=("reference", "genomes", "pangenome", "projection", "served-annotations", "all"),
+                        choices=("reference", "genomes", "pangenome", "projection", "served-annotations",
+                                 "genome-names", "all"),
                         default="all",
                         help="`reference` is the public vocabularies, global to every species and "
                              "model; `genomes` is model-INDEPENDENT and a new pangenome must never "
@@ -589,7 +591,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "`served-annotations` loads annotation-transfer's predictions for this "
                              "catalogue, and is not in `all` either: a donor may sit in ANOTHER catalogue, "
                              "so both must be loaded first. It takes exactly one of --served-annotations, "
-                             "--no-served-annotations or --clear-served-annotations")
+                             "--no-served-annotations or --clear-served-annotations. `genome-names` loads the "
+                             "strain and isolate names the anchor box finds genomes by (--genome-names); like "
+                             "`reference` it belongs to no catalogue, and it is not in `all`")
     parser.add_argument("--projection-dir", type=Path, default=None,
                         help="where nuna wrote *_placed_windows.tsv (default: the locator's own path)")
     served = parser.add_mutually_exclusive_group()
@@ -604,6 +608,10 @@ def build_parser() -> argparse.ArgumentParser:
     served.add_argument("--clear-served-annotations", action="store_true",
                         help="`served-annotations`: REMOVE this catalogue's predictions and mark them not "
                              "loaded — what a reload of a catalogue they take donors from asks for")  # fmt: skip
+    parser.add_argument("--genome-names", type=Path, nargs="+", default=None,
+                        help="`genome-names`: the TSV(s) of genome names (sample_id, field, name) — nuna's "
+                             "BioSample names and any curated synonyms, ALL in one run: the stage replaces the "
+                             "whole table with exactly these files' names. \u26d4 No default path")  # fmt: skip
     parser.add_argument("--publish", action="store_true",
                         help="after loading, VERIFY the catalogue and point its species at it. The "
                              "pointer is what the service reads, so this is a separate, explicit "
@@ -685,12 +693,33 @@ def main(argv: list[str] | None = None) -> int:
         print("BACATLAS_DATABASE_URL is not set and --database-url was not given", file=sys.stderr)
         return 2
 
+    # ⛔ A flag no stage reads must not pass silently: `--stage all --genome-names x.tsv` loaded no names and exited 0.
+    if args.genome_names and args.stage != "genome-names":
+        print(f"--genome-names is read only by --stage genome-names, not --stage {args.stage}", file=sys.stderr)
+        return 2
+
     # ⛔ The reference stage reads no artifacts at all — the vocabularies are global — so it must
     # not be made to name a catalogue, and must not verify one.
     if args.stage == "reference":
         engine = create_engine(args.database_url, future=True)
         with Session(engine) as session:
             print(load_reference_vocabularies(session).render())
+            session.commit()
+        return 0
+
+    # ⭐ Names belong to genomes, not to a catalogue or a run: like `reference`, the stage names neither.
+    if args.stage == "genome-names":
+        if not args.genome_names:
+            print("--stage genome-names needs --genome-names FILE [FILE ...]", file=sys.stderr)
+            return 2
+        engine = create_engine(args.database_url, future=True)
+        with Session(engine) as session:
+            try:
+                report = load_genome_names(session, list(args.genome_names))
+            except GenomeNamesRefused as refusal:
+                print(f"genome-names REFUSED: {refusal}", file=sys.stderr)
+                return 1
+            print(report.render())
             session.commit()
         return 0
 

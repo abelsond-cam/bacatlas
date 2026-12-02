@@ -127,7 +127,9 @@ CACHE_CONTROL = "public, max-age=86400"
 #:     the footer reads it by key). On the residual lists: `grouped_on_context_alone` → `esm_only`,
 #:     `pfam_conflicts` → `pfam_architecture_not_shared`, and each row gains `pfam_dominant_domain_gene_count`
 #:     and `esm_member_similarity_p05`. Enumerated, as 4 and 8 are.
-RESPONSE_SHAPE_VERSION = 9
+#: 10 — `names` ADDED to each row of the genome listing (2026-12-02): the strain and isolate names the anchor box now
+#:     matches and shows (David: lab members know MGH78578 and KPNIH1 by name, not by accession).
+RESPONSE_SHAPE_VERSION = 10
 
 #: Arrangements per page past the display cut.
 ARRANGEMENT_PAGE_LIMIT = 50
@@ -864,6 +866,8 @@ def get_genomes(species_key: str):
                         # ⭐ Derived, never stored — see `GenomeSourceGroup`. Sent per row so the
                         # list can label a genome even when no filter is applied.
                         "source_group": genome.source_group.value,
+                        # ⭐ The names a lab calls it by (its BioSample's strain, isolate, …); `[]` where none.
+                        "names": list(genome.names),
                     }
                     for genome in listing.genomes
                 ],
