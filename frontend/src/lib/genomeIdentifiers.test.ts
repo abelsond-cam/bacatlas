@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { genomeIdLabel, genomeKindLabel, genomeNamesLabel } from "@/lib/genomeIdentifiers";
+import {
+  anchoredGenomeLabel,
+  genomeIdLabel,
+  genomeKindLabel,
+  genomeNamesLabel,
+  namesMatchedFirst,
+} from "@/lib/genomeIdentifiers";
 
 describe("genomeNamesLabel", () => {
   it.each([
@@ -18,6 +24,29 @@ describe("genomeNamesLabel", () => {
     expect(genomeNamesLabel(names)).toBe("SB6814 · 4891562 · +1");
     expect(genomeNamesLabel(names, "atcc 13883")).toBe("ATCC:13883 · SB6814 · +1");
     expect(genomeNamesLabel(names, "nothing")).toBe("SB6814 · 4891562 · +1");
+  });
+});
+
+describe("namesMatchedFirst", () => {
+  it("keeps the server's order, with the names the query matched moved to the front", () => {
+    const names = ["ATCC 700721", "MGH 78578"];
+    expect(namesMatchedFirst(names)).toEqual(["ATCC 700721", "MGH 78578"]);
+    expect(namesMatchedFirst(names, "mgh78578")).toEqual(["MGH 78578", "ATCC 700721"]);
+    // An ID query matches no name, and changes nothing.
+    expect(namesMatchedFirst(names, "GCF_000016305")).toEqual(["ATCC 700721", "MGH 78578"]);
+    expect(namesMatchedFirst(undefined, "x")).toEqual([]);
+  });
+});
+
+describe("anchoredGenomeLabel", () => {
+  it.each([
+    // ⭐ David, 2026-12-03: found as MGH78578, chosen as the GCF — the box still says MGH 78578.
+    ["GCF_000016305.1_ASM1630v1_genomic", ["MGH 78578", "ATCC 700721"], "GCF_000016305.1 · MGH 78578"],
+    ["SAMN07312724", ["KPNIH1"], "SAMN07312724 · KPNIH1"],
+    ["GCF_000016305.1_ASM1630v1_genomic", [], "GCF_000016305.1"],
+    ["SAMEA103923484", [], "SAMEA103923484"],
+  ] as const)("%s %j → %s", (sampleId, names, label) => {
+    expect(anchoredGenomeLabel(sampleId, names)).toBe(label);
   });
 });
 

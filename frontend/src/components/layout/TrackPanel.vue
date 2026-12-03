@@ -53,7 +53,7 @@ const props = defineProps<{
 const navigation = useLocusNavigationStore();
 const track = useTrackDisplayStore();
 const browser = useArrangementBrowserStore();
-const { sampleId: anchorSampleId, kind: anchorKind } = storeToRefs(useAnchorGenomeStore());
+const { displayName: anchorGenomeName, kind: anchorKind } = storeToRefs(useAnchorGenomeStore());
 const { view, drawable, trail, displayNames, walkDirection } = storeToRefs(navigation);
 
 /**
@@ -319,7 +319,7 @@ function jump(locus: string): void {
           :total="drawable.arrangements.total"
           :selected-index="selectedArrangementIndex"
           :anchor-ranks="drawable.anchor.arrangement_ranks"
-          :anchor-genome-name="anchorSampleId"
+          :anchor-genome-name="anchorGenomeName"
           :membership-is-complete="drawable.arrangements.membership_is_complete"
           :projected-copies="drawable.anchor.kind === 'projected' ? drawable.anchor.projected_copies : null"
           :walk-direction="walkDirection"

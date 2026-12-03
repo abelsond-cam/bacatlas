@@ -249,7 +249,9 @@ describe("typing", () => {
 });
 
 describe("choosing", () => {
-  it("anchors the genome's full ID, and BOTH boxes show its accession", async () => {
+  const shown = (box: ReturnType<typeof mount>) => (box.find("input").element as HTMLInputElement).value;
+
+  it("anchors the genome's full ID, and BOTH boxes show its accession and its first name", async () => {
     serving();
     const anchor = useAnchorGenomeStore();
     const box = await openBox();
@@ -260,8 +262,63 @@ describe("choosing", () => {
 
     expect(anchor.sampleId).toBe("GCF_000016305.1_ASM1630v1_genomic");
     expect(anchor.kind).toBe("catalogue");
-    expect((box.find("input").element as HTMLInputElement).value).toBe("GCF_000016305.1");
-    expect((other.find("input").element as HTMLInputElement).value).toBe("GCF_000016305.1");
+    // Found by its ID, so no name matched: the names keep the server's order.
+    expect(shown(box)).toBe("GCF_000016305.1 · ATCC 700721");
+    expect(shown(other)).toBe("GCF_000016305.1 · ATCC 700721");
+  });
+
+  it("⭐ found by its NAME and chosen, the box goes on saying that name beside the ID (David, 2026-12-03)", async () => {
+    serving();
+    const anchor = useAnchorGenomeStore();
+    const box = await openBox();
+    const other = mount(AnchorGenomeBox, { props: { catalogueKey: CATALOGUE, placement: "sequence" as const } });
+    await type(box, "mgh78578");
+
+    await genomeRows(box)[0]!.trigger("click");
+    await vi.advanceTimersByTimeAsync(200);
+
+    expect(anchor.sampleId).toBe("GCF_000016305.1_ASM1630v1_genomic");
+    expect(shown(box)).toBe("GCF_000016305.1 · MGH 78578");
+    expect(shown(other)).toBe("GCF_000016305.1 · MGH 78578");
+    // ⚠ The full stem and every name are still there to be read, in the title.
+    expect(box.find("input").attributes("title")).toBe("GCF_000016305.1_ASM1630v1_genomic · MGH 78578 · ATCC 700721");
+    // The label is the anchor, not a question: reopening lists nothing.
+    await box.find("input").trigger("focus");
+    await flushPromises();
+    expect(genomeRows(box).length).toBe(0);
+    expect(box.find(".anchor-hint").exists()).toBe(true);
+  });
+
+  it("⭐ the keys anchor a name the same way, and a half-typed query put back on blur keeps the name", async () => {
+    serving();
+    const box = await openBox();
+    await type(box, "kpnih");
+
+    await box.find("input").trigger("keydown", { key: "ArrowDown" });
+    await box.find("input").trigger("keydown", { key: "Enter" });
+    expect(shown(box)).toBe("SAMN07312724 · KPNIH1");
+
+    await box.find("input").trigger("focus");
+    await type(box, "SAMN073");
+    await box.find("input").trigger("blur");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(shown(box)).toBe("SAMN07312724 · KPNIH1");
+  });
+
+  it("the off switch empties the box and drops the names", async () => {
+    serving();
+    const anchor = useAnchorGenomeStore();
+    const box = await openBox();
+    await type(box, "mgh78578");
+    await genomeRows(box)[0]!.trigger("click");
+    await vi.advanceTimersByTimeAsync(200);
+
+    await box.find("input").trigger("focus");
+    await box.find(".anchor-hit.clear").trigger("click");
+
+    expect(anchor.sampleId).toBeNull();
+    expect(anchor.names).toEqual([]);
+    expect(shown(box)).toBe("");
   });
 
   it("ArrowDown + Enter anchors the highlighted genome", async () => {

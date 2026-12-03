@@ -2733,6 +2733,8 @@ td.fam-sym {
 
 .arr-anchor-box input {
     width: 100%;
+    /* an anchored genome's ID and name can outrun the box: say so with "…" (the title has it whole) */
+    text-overflow: ellipsis;
     padding: 7px 26px 7px 10px;
     transition: padding-left 0.12s ease;
     font-family: var(--mono);
@@ -2741,6 +2743,13 @@ td.fam-sym {
     background: var(--panel-2);
     border: 1px solid var(--rule);
     border-radius: 3px;
+}
+
+/* ⚠ Chrome's own ✕ on a search input keeps ~19 px for itself even when it is not drawn, and that is what cut
+   "GCF_000016305.1 · MGH 78578" to "… MGH 785…" (measured 2026-12-03). The box clears through its own
+   "most common arrangement" row, and the ▾ already sits where the ✕ would. */
+.arr-anchor-box input::-webkit-search-cancel-button {
+    display: none;
 }
 
 .arr-anchor-box input::placeholder {

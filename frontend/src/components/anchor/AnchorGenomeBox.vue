@@ -17,7 +17,8 @@
  * ⭐ **And by NAME** (David, the same day: *"lab members only know them by the canonical names"*).
  * The server matches what is typed against each genome's BioSample strain / isolate names too —
  * "MGH78578" finds GCF_000016305.1 — and every row shows its names beside its ID, so a reader sees
- * WHY a row matched.
+ * WHY a row matched. Once chosen, the box goes on saying the name it was found by beside its ID
+ * ("GCF_000016305.1 · MGH 78578" — David, 2026-12-03: *"most pp are using the MGH name"*).
  *
  * ⭐ **The search idiom** — input → a list of buttons, ArrowUp/Down/Enter, `mousedown` prevented so
  * blur cannot beat the click, a short close delay on blur. The cursor runs from −1, the "most common
@@ -32,11 +33,13 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import { fetchGenomes } from "@/api/client";
 import type { Failure } from "@/api/result";
-import type { CatalogueKey, GenomeListResponse } from "@/api/types";
+import type { CatalogueKey, GenomeListResponse, GenomeRow } from "@/api/types";
 import {
+  anchoredGenomeLabel,
   genomeIdLabel,
   genomeKindLabel,
   genomeNamesLabel,
+  namesMatchedFirst,
   NO_MATCH_SENTENCE,
   TYPE_TO_SEARCH_SENTENCE,
 } from "@/lib/genomeIdentifiers";
@@ -55,7 +58,7 @@ const CLOSE_AFTER_BLUR_MS = 120;
 const SEARCH_AFTER_TYPING_MS = 120;
 
 const anchor = useAnchorGenomeStore();
-const { sampleId: anchoredSampleId, isAvailable, kind } = storeToRefs(anchor);
+const { sampleId: anchoredSampleId, names: anchoredNames, isAvailable, kind } = storeToRefs(anchor);
 
 /**
  * ⛔ **This box shows only a CATALOGUE anchor.** A genome placed on the model afterwards belongs to
@@ -64,8 +67,15 @@ const { sampleId: anchoredSampleId, isAvailable, kind } = storeToRefs(anchor);
  */
 const sampleId = computed(() => (kind.value === "catalogue" ? anchoredSampleId.value : null));
 const isAnchored = computed(() => sampleId.value !== null);
-/** What the box shows for the anchored genome — the accession, without an assembly-file stem. */
-const anchoredLabel = computed(() => (sampleId.value === null ? "" : genomeIdLabel(sampleId.value)));
+/** What the box shows for the anchored genome — the accession, without an assembly-file stem, and the name it was
+ *  found by. */
+const anchoredLabel = computed(() =>
+  sampleId.value === null ? "" : anchoredGenomeLabel(sampleId.value, anchoredNames.value),
+);
+/** The box's title: the full ID (the file stem, where there is one) and every name. */
+const anchoredTitle = computed(() =>
+  sampleId.value === null ? undefined : [sampleId.value, ...anchoredNames.value].join(" · "),
+);
 
 const ids = computed(() =>
   props.placement === "track"
@@ -162,8 +172,9 @@ function close(): void {
   cursor.value = -1;
 }
 
-function choose(next: string | null): void {
-  anchor.setAnchor(next);
+/** ⚠ The names are ordered by what is typed NOW, read before the anchor changes the box's text. */
+function choose(genome: GenomeRow | null): void {
+  anchor.setAnchor(genome?.sample_id ?? null, "catalogue", genome ? namesMatchedFirst(genome.names, typed.value) : []);
   text.value = anchoredLabel.value;
   close();
   box.value?.blur();
@@ -193,7 +204,7 @@ function onKeydown(event: KeyboardEvent): void {
     cursor.value = cursor.value <= -1 ? rows.length - 1 : cursor.value - 1;
     event.preventDefault();
   } else if (event.key === "Enter") {
-    choose(cursor.value < 0 ? null : (rows[cursor.value]?.sample_id ?? null));
+    choose(cursor.value < 0 ? null : (rows[cursor.value] ?? null));
     event.preventDefault();
   }
 }
@@ -220,7 +231,7 @@ onBeforeUnmount(cancelPending);
         autocomplete="off"
         spellcheck="false"
         placeholder="A genome in BacAtlas"
-        :title="sampleId ?? undefined"
+        :title="anchoredTitle"
         :aria-label="placement === 'track' ? 'Anchor the neighbourhood to one genome' : 'Anchor the sequence to one genome'"
         @focus="open"
         @input="onInput"
@@ -256,7 +267,7 @@ onBeforeUnmount(cancelPending);
             :title="[genome.sample_id, ...(genome.names ?? [])].join(' · ')"
             :aria-selected="current !== null && index === cursor ? 'true' : 'false'"
             @mousedown.prevent
-            @click="choose(genome.sample_id)"
+            @click="choose(genome)"
           >
             <span class="anchor-id">{{ genomeIdLabel(genome.sample_id) }}</span>
             <span v-if="genome.names?.length" class="anchor-names">{{ genomeNamesLabel(genome.names, typed) }}</span>

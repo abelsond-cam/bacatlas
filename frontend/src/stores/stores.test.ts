@@ -369,6 +369,41 @@ describe("the anchor", () => {
     expect(anchor.sampleId).toBeNull();
     expect(anchor.isAvailable).toBe(false);
   });
+
+  it("⭐ names a modelled genome by its ID AND the name it was found by — the sentence under the options reads it", () => {
+    const anchor = useAnchorGenomeStore();
+    anchor.setAvailability(true);
+    expect(anchor.displayName).toBeNull();
+    anchor.setAnchor("GCF_000016305.1_ASM1630v1_genomic", "catalogue", ["MGH 78578", "ATCC 700721"]);
+    expect(anchor.displayName).toBe("GCF_000016305.1 · MGH 78578");
+    anchor.setAnchor("GCF_000016305.1_ASM1630v1_genomic");
+    expect(anchor.displayName).toBe("GCF_000016305.1");
+  });
+
+  it("⛔ names never outlive their genome: no anchor, a placed genome, or an unavailable catalogue drops them", () => {
+    const anchor = useAnchorGenomeStore();
+    anchor.setAvailability(true);
+    const named = () => anchor.setAnchor("SAMN07312724", "catalogue", ["KPNIH1"]);
+
+    named();
+    anchor.setAnchor(null, "catalogue", ["KPNIH1"]);
+    expect(anchor.names).toEqual([]);
+    expect(anchor.displayName).toBeNull();
+
+    named();
+    anchor.setProjectedAnchor("SAMN05374479");
+    expect(anchor.names).toEqual([]);
+    // A placed genome is the reader's own: named by its own ID, never cut to an accession.
+    expect(anchor.displayName).toBe("SAMN05374479");
+
+    named();
+    anchor.clearAnchor();
+    expect(anchor.names).toEqual([]);
+
+    named();
+    anchor.setAvailability(false);
+    expect(anchor.names).toEqual([]);
+  });
 });
 
 describe("the track display", () => {

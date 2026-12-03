@@ -26,16 +26,22 @@ export function foldGenomeName(value: string): string {
 }
 
 /**
- * A row's names: `"ATCC 700721 · MGH 78578"`, or `"KP13 · K-13 · +1"` past two. Empty for none.
+ * A genome's names with the ones the QUERY matched first (in their own order), then the rest.
  *
- * ⭐ The names the QUERY matched come first (in their own order), then the rest: the row exists to show why it
- * matched, and a match on a genome's third name would otherwise hide behind "+1".
+ * ⭐ A row exists to show why it matched, and a match on a genome's third name would otherwise hide behind "+1";
+ * and the anchor, once chosen, should go on saying the name the reader typed (`anchoredGenomeLabel`).
  */
-export function genomeNamesLabel(names: readonly string[] | undefined, query = ""): string {
-  if (!names || names.length === 0) return "";
+export function namesMatchedFirst(names: readonly string[] | undefined, query = ""): string[] {
+  if (!names || names.length === 0) return [];
   const key = foldGenomeName(query);
   const matched = key ? names.filter((name) => foldGenomeName(name).includes(key)) : [];
-  const ordered = [...matched, ...names.filter((name) => !matched.includes(name))];
+  return [...matched, ...names.filter((name) => !matched.includes(name))];
+}
+
+/** A row's names: `"ATCC 700721 · MGH 78578"`, or `"KP13 · K-13 · +1"` past two, matched names first. Empty for none. */
+export function genomeNamesLabel(names: readonly string[] | undefined, query = ""): string {
+  const ordered = namesMatchedFirst(names, query);
+  if (ordered.length === 0) return "";
   const shown = ordered.slice(0, NAMES_SHOWN).join(" · ");
   return ordered.length > NAMES_SHOWN ? `${shown} · +${ordered.length - NAMES_SHOWN}` : shown;
 }
@@ -46,6 +52,20 @@ const ASSEMBLY_STEM = /^(GC[AF]_\d+\.\d+)_/;
 /** The ID a reader would type or cite: the assembly accession of a stem, otherwise the ID itself. */
 export function genomeIdLabel(sampleId: string): string {
   return ASSEMBLY_STEM.exec(sampleId)?.[1] ?? sampleId;
+}
+
+/**
+ * The anchored genome as the box, and the sentence under the options, name it: its ID and its first name —
+ * `"GCF_000016305.1 · MGH 78578"`; the ID alone for a genome with no name.
+ *
+ * ⭐ David, 2026-12-03: a reader who searched MGH78578 and chose the GCF saw only the GCF — *"most pp are using the
+ * MGH name … it would be preferable if the anchor still said both"*. The names arrive matched-first
+ * (`namesMatchedFirst`), so the first is the one the reader typed. ⚠ ONE name: the box is 260 px of 12 px monospace,
+ * about 28 characters; every name is in its title.
+ */
+export function anchoredGenomeLabel(sampleId: string, names: readonly string[] = []): string {
+  const id = genomeIdLabel(sampleId);
+  return names.length > 0 ? `${id} · ${names[0]}` : id;
 }
 
 /**
