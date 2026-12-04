@@ -1,4 +1,4 @@
-"""The species registry — two rows today, and the vocabulary that stops a load silently halving.
+"""The species registry — three rows today, and the vocabulary that stops a load silently halving.
 
 ⛔ **THREE VOCABULARIES NAME THE SAME ORGANISM, AND NO TWO OF THEM AGREE.**
 
@@ -25,10 +25,15 @@ SPECIES_KEY_BY_PARQUET_VALUE = {
     "kpneumoniae": "kp",
 }
 
-#: `species_key` → (scientific name, NCBI taxonomy id). The two the browser publishes today.
+#: `species_key` → (scientific name, NCBI taxonomy id). The species the browser publishes today.
+#: ⚠ `pa` has NO entry in `SPECIES_KEY_BY_PARQUET_VALUE` above, and that is not an omission: the PsA
+#: `_meta` parquets carry no `species` column at all (10 columns, the kp71k schema), so there is no parquet
+#: value to translate. Its loads name the species instead — `ingest_genome_gene_table` takes `species_key`
+#: for exactly that reason, and refuses the `.nseq`-only route without it.
 PUBLISHED_SPECIES = {
     "ecoli": ("Escherichia coli", 562),
     "kp": ("Klebsiella pneumoniae", 573),
+    "pa": ("Pseudomonas aeruginosa", 287),
 }
 
 

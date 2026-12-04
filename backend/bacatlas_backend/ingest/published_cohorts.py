@@ -100,6 +100,23 @@ PUBLISHED_COHORTS: tuple[Cohort, ...] = (
         catalogue_key="kp-71k",
         genome_count=None,
     ),
+    #: ⭐ The first cohort that is not Klebsiella or E. coli (David, 2026-12-04: species `pa`,
+    #: collection `9k`, label "P. aeruginosa"). `set_key` is `psa` — nuna's token IN FILENAMES, which
+    #: is where the fifth spelling of this one cohort earns its place: the root is `{psa}`, the Pfam
+    #: table `pfam_arch_psa.parquet` (derived by `artifact_locator.pfam_architectures` with NO
+    #: override), the gene universe `psa_close_seq_9k_id0.98.parquet`, and the URL `pa-9k`.
+    #: ⚠ `genome_count=None`, as for `kp-71k` and for the same reason: nothing has been ingested.
+    #: The roster is 9,044 genomes, read from
+    #: `…/leafnativeceilnostep4/…/psa_a0_s0_k91_mergeg0.5-rhoSHARED-contMERGEABLE-state_L7n00.parquet`
+    #: by an independent recount, which is nuna's number and not a database's.
+    Cohort(
+        label="P. aeruginosa",
+        species_key="pa",
+        collection_key="9k",
+        set_key="psa",
+        catalogue_key="pa-9k",
+        genome_count=None,
+    ),
 )
 
 
