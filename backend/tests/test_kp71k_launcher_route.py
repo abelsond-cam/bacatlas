@@ -1,12 +1,14 @@
 """The 71,435-genome launcher's route through `main()` — driven with its EXACT flag set.
 
-⛔ **The probe could not see this class of bug, by construction.** Both probe cohorts have
-`set_key == species_key` (`ecoli`/`ecoli`, `kp`/`kp`), so a key that silently defaulted from one to the
-other resolved to the right cohort anyway. The kp71k launcher (`nuna setup/csd3/ingest_bacatlas_kp71k.sbatch`)
-passes `--set-key kp71k --species-key kp` and NO `--collection-key` / `--collection-label`; `main()` built
-the artifacts without the species key, so the roster asked `published_cohorts` for `('kp71k', 'kp71k')`,
-which nobody declares, and `--stage pangenome` died with `UndeclaredCohort` hours after the genome stage
-had committed — and the launcher's EXIT trap then deleted the database.
+⛔ **The probe could not see this class of bug, by construction.** Both probe cohorts have `set_key ==
+species_key` (`ecoli`/`ecoli`, `kp`/`kp`), so a key that silently defaulted from one to the other resolved to
+the right cohort anyway. The kp71k launcher (`nuna setup/csd3/ingest_bacatlas.sbatch` —
+`ingest_bacatlas_kp71k.sbatch` when this bug was found, renamed 2026-12-05 when it was generalised to enumerate
+whatever its site serves) passes `--set-key kp71k --species-key kp` and NO `--collection-key` /
+`--collection-label`; `main()` built the artifacts without the species key, so the roster asked
+`published_cohorts` for `('kp71k', 'kp71k')`, which nobody declares, and `--stage pangenome` died with
+`UndeclaredCohort` hours after the genome stage had committed — and the launcher's EXIT trap then deleted the
+database.
 
 The second half is the NCBI station's one input: an assembly stem's `bare_accession`, now gated.
 """
