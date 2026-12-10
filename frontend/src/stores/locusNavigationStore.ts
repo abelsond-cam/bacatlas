@@ -17,7 +17,7 @@
 import { defineStore, storeToRefs } from "pinia";
 import { computed, reactive, ref, watch } from "vue";
 
-import { anchorQuery, fetchLocus } from "@/api/client";
+import { anchorQuery, fetchLocus, groupQuery } from "@/api/client";
 import { LANES } from "@/api/request";
 import type { Failure } from "@/api/result";
 import type { CatalogueKey, LocusDetailResponse } from "@/api/types";
@@ -30,6 +30,7 @@ import {
 import { FORWARD, REVERSED, type WalkDirection } from "@/lib/walkDirection";
 
 import { useAnchorGenomeStore } from "./anchorGenomeStore";
+import { useGroupAnchorStore } from "./groupAnchorStore";
 import { locusCacheKey, useLocusDetailCacheStore } from "./locusDetailCacheStore";
 
 /**
@@ -55,6 +56,8 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
   const cache = useLocusDetailCacheStore();
   const anchor = useAnchorGenomeStore();
   const { sampleId: anchorSampleId, kind: anchorKind } = storeToRefs(anchor);
+  const group = useGroupAnchorStore();
+  const { groupKey } = storeToRefs(group);
 
   /**
    * ⛔ The CATALOGUE being navigated, `ecoli-nuna5` — not the species.
@@ -136,6 +139,21 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
     void navigateTo(route.value.label, route.value.direction);
   });
 
+  /**
+   * ⭐ A GROUP change re-asks for the locus on screen too, and for the stronger reason: `?group=` changes
+   * which arrangements are LISTED (the group's commonest, not the catalogue's) and gives each its count.
+   * Same mechanism as the genome anchor — one re-navigation to the same route, trail untouched.
+   */
+  watch(groupKey, (next, previous) => {
+    if (next === previous || route.value === null || catalogueKey.value === null) return;
+    void navigateTo(route.value.label, route.value.direction);
+  });
+
+  /** The genome anchor and the group, as one fetch's options — the two are independent parameters. */
+  function locusOptions(): ReturnType<typeof anchorQuery> & ReturnType<typeof groupQuery> {
+    return { ...anchorQuery(anchorSampleId.value, anchorKind.value), ...groupQuery(groupKey.value) };
+  }
+
   function cancelDimTimer(): void {
     if (dimTimer !== null) {
       clearTimeout(dimTimer);
@@ -160,6 +178,8 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
     view.value = { status: "idle" };
     cache.clear();
     anchor.clearAnchor();
+    // ⚠ The group too: its keys are private to the catalogue being left. The new shell sets the menu.
+    group.clear();
     LANES.navigation.cancel();
     cancelDimTimer();
   }
@@ -185,7 +205,7 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
     // does, and pushing unconditionally made the breadcrumb GROW when the reader went backwards.
     trail.value = advanceTrail(trail.value, locusLabel);
 
-    const key = locusCacheKey(addressed, locusLabel, anchorSampleId.value, anchorKind.value);
+    const key = locusCacheKey(addressed, locusLabel, anchorSampleId.value, anchorKind.value, groupKey.value);
     const cached = cache.get(key);
     if (cached !== undefined) {
       // ⭐ Zero fetch, and zero flash: no pending, no refreshing, no dim timer.
@@ -210,10 +230,7 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
     }
 
     const outcome = await LANES.navigation.run((signal) =>
-      fetchLocus(addressed, locusLabel, {
-        signal,
-        ...anchorQuery(anchorSampleId.value, anchorKind.value),
-      }),
+      fetchLocus(addressed, locusLabel, { signal, ...locusOptions() }),
     );
     // ⭐ Superseded: the reader walked on before this landed. Change NOTHING — not the view, not
     // the timer. Rendering an error here, or clearing the track, would both be wrong.
@@ -284,7 +301,7 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
     const stem = text.endsWith("r") ? text.slice(0, -1) : "";
     let probeFailed = false;
     if (stem) {
-      const key = locusCacheKey(addressed, text, anchorSampleId.value, anchorKind.value);
+      const key = locusCacheKey(addressed, text, anchorSampleId.value, anchorKind.value, groupKey.value);
       // ⚠ A SECOND key over the same identifier, and it must carry the catalogue for the same reason
       // the cache key does: a 404 for nuna4's `200r` must not suppress the probe for nuna5's.
       const missingKey = `${addressed} ${text}`;
@@ -293,7 +310,7 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
       }
       if (!cache.has(key)) {
         const started = generation;
-        const whole = await fetchLocus(addressed, text, anchorQuery(anchorSampleId.value, anchorKind.value));
+        const whole = await fetchLocus(addressed, text, locusOptions());
         // ⛔ Superseded: the reader navigated while the probe was out. Change NOTHING.
         if (generation !== started || catalogueKey.value !== addressed) return true;
         if (whole.ok) cache.put(key, whole.value);

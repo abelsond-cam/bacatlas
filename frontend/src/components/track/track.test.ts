@@ -279,6 +279,7 @@ describe("the whole track", () => {
       gene_count: 80,
       genome_count: 80,
       is_recorded_reverse_complement: false,
+      group_genome_count: null,
       slots: SIGNED_OFFSETS.map((signed_offset, position) => ({
         signed_offset,
         locus: `n${position}`,
@@ -318,6 +319,7 @@ describe("the whole track", () => {
         label: `n${position}`,
       })),
       resolved_neighbour_count: 10,
+      group_anchor: null,
     };
   }
 

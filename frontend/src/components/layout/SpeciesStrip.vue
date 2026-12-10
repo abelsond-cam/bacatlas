@@ -18,14 +18,32 @@
  * "that species' default catalogue"; picking a cohort means "this species, that cohort". Two emits
  * would have made the parent decide which control had spoken last, and that is a state machine
  * nobody needs.
+ *
+ * ⭐ **A THIRD control above the microbe: the taxonomic level** (David, 2026-12-10) — `genus` or
+ * `species`, so a genus catalogue (*Klebsiella*, 14 species) is not listed as though it were one more
+ * species beside *P. aeruginosa*. The microbe list then shows only that level's microbes. It emits the
+ * same event as the other two, for the same reason: choosing a level means "that level's first microbe,
+ * at its default catalogue", and the page only ever shows one catalogue.
+ *
+ * ⚠ **The level is not URL state.** It is DERIVED from the catalogue being shown (its row's
+ * `taxonomic_rank`), so an address naming a genus catalogue opens at the genus level by construction and
+ * nothing can disagree with it. One level on offer renders as static text, exactly as one cohort does.
  */
 import { computed } from "vue";
 
-import type { CatalogueEntry, CatalogueKey, SpeciesCatalogueResponse } from "@/api/types";
+import type { CatalogueEntry, CatalogueKey, SpeciesCatalogueResponse, TaxonomicRank } from "@/api/types";
 import PangenomeCensus from "@/components/census/PangenomeCensus.vue";
-import type { SpeciesEntry } from "@/stores/speciesCatalogueStore";
+import type { LevelOption, SpeciesEntry } from "@/stores/speciesCatalogueStore";
 
 const props = defineProps<{
+  /**
+   * The taxonomic levels on offer, broadest first, each with the catalogue choosing it navigates to.
+   * ⚠ Optional so a mount that predates the level control still renders: absent means no level row.
+   */
+  levels?: readonly LevelOption[];
+  /** The level of the catalogue being shown — derived from it, never chosen independently. */
+  level?: TaxonomicRank | null;
+  /** ⚠ The CURRENT LEVEL's microbes only — the caller filters, so the list and the level cannot disagree. */
   species: readonly SpeciesEntry[];
   /** ⚠ The organism, for the left-hand control — NOT the catalogue key. */
   speciesKey: string | null;
@@ -44,6 +62,22 @@ function onSpeciesChange(event: Event): void {
   // ⚠ A species with nothing published has no catalogue to go to, so the control does not pretend.
   if (entry?.catalogue_key) emit("selectCatalogue", entry.catalogue_key);
 }
+
+/**
+ * ⚠ A level whose option names no catalogue has nowhere to go, and the control does not pretend — the
+ * same rule as a species with nothing published.
+ */
+function onLevelChange(event: Event): void {
+  const chosen = (event.target as HTMLSelectElement).value;
+  if (chosen === props.level) return;
+  const option = (props.levels ?? []).find((candidate) => candidate.rank === chosen);
+  if (option?.catalogueKey) emit("selectCatalogue", option.catalogueKey);
+}
+
+/** The one level a single-level server has, or `null` — narrowed here for the same reason as below. */
+const soleLevel = computed<LevelOption | null>(() =>
+  props.levels?.length === 1 ? (props.levels[0] ?? null) : null,
+);
 
 function onCohortChange(event: Event): void {
   const chosen = (event.target as HTMLSelectElement).value;
@@ -74,14 +108,28 @@ const soleCohort = computed<CatalogueEntry | null>(() =>
 <template>
   <section class="species-strip">
     <div class="wrap species-in">
-      <label class="species-pick">
-        <span class="legend">Choose a microbe to navigate:</span>
-        <select id="species" aria-label="Species" :value="speciesKey ?? ''" @change="onSpeciesChange">
-          <option v-for="entry in species" :key="entry.key" :value="entry.key">
-            {{ entry.scientific_name }}
-          </option>
-        </select>
-      </label>
+      <!-- ⭐ The level sits ABOVE the microbe it filters, in the same column: read top to bottom it is one
+           question narrowing to the next. -->
+      <div class="taxon-stack">
+        <label v-if="levels !== undefined && levels.length > 1" class="species-pick level-pick">
+          <span class="legend">Choose a taxonomic level:</span>
+          <select id="level" aria-label="Taxonomic level" :value="level ?? ''" @change="onLevelChange">
+            <option v-for="option in levels" :key="option.rank" :value="option.rank">{{ option.rank }}</option>
+          </select>
+        </label>
+        <div v-else-if="soleLevel" class="species-pick level-pick">
+          <span class="legend">Choose a taxonomic level:</span>
+          <span class="level-sole">{{ soleLevel.rank }}</span>
+        </div>
+        <label class="species-pick">
+          <span class="legend">Choose a microbe to navigate:</span>
+          <select id="species" aria-label="Species" :value="speciesKey ?? ''" @change="onSpeciesChange">
+            <option v-for="entry in species" :key="entry.key" :value="entry.key">
+              {{ entry.scientific_name }}
+            </option>
+          </select>
+        </label>
+      </div>
       <!-- ⛔ **SHOWN EVEN WHEN THERE IS ONE COHORT, which reverses the old rule and has to.** The
            control used to be hidden below two catalogues, on the sound argument that a choice of
            one is not a choice. But it is now the ONLY place the cohort is named, and the cohort is

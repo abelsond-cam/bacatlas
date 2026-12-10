@@ -3857,3 +3857,96 @@ td.fam-sym {
 .predict-meaning {
     margin-top: 12px;
 }
+
+/* ═══ ADDED 2026-12-10 · the taxonomic level, and the GROUP anchor ("Anchor to species:") ══════════════
+   ⭐ A genus catalogue (Klebsiella, 14 species) beside species catalogues. Two additions:
+   1. "Choose a taxonomic level:" stacked ABOVE "Choose a microbe to navigate:", in the same column.
+   2. A group anchor at the top of the "Anchor to:" gutter, which orders the neighbourhood buttons for one
+      group and fills each with a hard-edged diagonal whose AREA is that group's share of its genomes.
+   ⛔ The fill's GEOMETRY is inline (`lib/groupAnchorDisplay.diagonalFillImage`) so tests can measure it;
+   only its colour lives here. `--group` is deliberately NOT `--anchor` (the drawn / genome-anchor orange)
+   nor `--projected` (a placed genome's green): the group is a third relation and must read as one. */
+:root {
+    --group: #0e7c86;
+    --group-fill: #c4e6e9;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --group: #5cc2cc;
+        --group-fill: #123f44;
+    }
+}
+
+:root[data-theme="dark"] {
+    --group: #5cc2cc;
+    --group-fill: #123f44;
+}
+
+:root[data-theme="light"] {
+    --group: #0e7c86;
+    --group-fill: #c4e6e9;
+}
+
+/* The level above the microbe: one column, read top to bottom as one question narrowing to the next. */
+.taxon-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+}
+
+/* A level is a rank, not a name: upright, unlike the italic binomial in the microbe select. */
+.level-pick select,
+.level-sole {
+    font-style: normal;
+}
+
+.level-sole {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+/* The group control: its legend over a select as wide as the genome box beneath it. */
+.group-anchor {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: var(--s1);
+}
+
+.group-anchor select {
+    width: 100%;
+    padding: 6px 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-2);
+    background: var(--panel-2);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+}
+
+.group-anchor.on select {
+    color: var(--ink);
+    border-color: var(--group);
+    box-shadow: inset 3px 0 0 var(--group);
+}
+
+/* The group's line under the buttons — centred with them, in the group's colour; a caveat when the group
+   has none of its genomes here. */
+.arr-group-line {
+    margin: var(--s2) 0 0;
+    font-size: 12.5px;
+    color: var(--group);
+    text-align: center;
+}
+
+.arr-group-line.muted {
+    color: var(--ink-3);
+}
+
+/* Each A0-card row's share of the group, under its difference line. */
+.alt-group {
+    color: var(--group);
+}

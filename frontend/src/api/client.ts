@@ -71,23 +71,41 @@ export function fetchSpeciesCatalogue(
 export function fetchLocus(
   catalogueKey: CatalogueKey,
   locusLabel: string,
-  options: { anchorSampleId?: string; projectedSampleId?: string; signal?: AbortSignal } = {},
+  options: {
+    anchorSampleId?: string;
+    projectedSampleId?: string;
+    /** ⭐ A GROUP to order the arrangements for (`?group=`). Independent of the genome anchor: both may be sent. */
+    groupKey?: string;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<Result<LocusDetailResponse>> {
   // ⛔ `anchor` and `projected` are different parameters because they are different relations: a
   // modelled genome is COUNTED in an arrangement, a projected one MATCHES it. The API refuses both
   // at once with a named 400 rather than picking one silently, so this never sends both.
-  const query = options.anchorSampleId
+  const genome = options.anchorSampleId
     ? { anchor: options.anchorSampleId }
     : options.projectedSampleId
       ? { projected: options.projectedSampleId }
-      : undefined;
+      : {};
+  // ⚠ The group is NOT one of the two genome relations above and coexists with either: the genome decides
+  // which arrangement is drawn, the group decides their order and fill.
+  const query = { ...genome, ...(options.groupKey ? { group: options.groupKey } : {}) };
   return requestJson<LocusDetailResponse>(
     `catalogues/${encodeURIComponent(catalogueKey)}/loci/${labelSegment(locusLabel)}`,
     {
       ...(options.signal ? { signal: options.signal } : {}),
-      ...(query ? { query } : {}),
+      ...(Object.keys(query).length > 0 ? { query } : {}),
     },
   );
+}
+
+/**
+ * The one place the GROUP anchor becomes a fetch option — `{}` for none, like {@link anchorQuery}.
+ *
+ * ⚠ `""` is "no group", the select's own "all genomes" value, never a group named the empty string.
+ */
+export function groupQuery(groupKey: string | null): { groupKey?: string } {
+  return groupKey ? { groupKey } : {};
 }
 
 /**
@@ -116,16 +134,23 @@ export function fetchProjectedGenomes(
   );
 }
 
-/** Arrangements past the display cut — the full scroller, paged. */
+/**
+ * Arrangements past the display cut — the full scroller, paged.
+ *
+ * ⛔ `groupKey` changes the ORDER the pages walk (group count desc, rank asc), so an offset is only
+ * meaningful against the group it was taken under: every page of one list must be asked with the same
+ * group as the locus response it extends. `null` asks for the catalogue's rank order, as before.
+ */
 export function fetchArrangementPage(
   catalogueKey: CatalogueKey,
   locusLabel: string,
   offset: number,
   signal?: AbortSignal,
+  groupKey: string | null = null,
 ): Promise<Result<ArrangementPageResponse>> {
   return requestJson<ArrangementPageResponse>(
     `catalogues/${encodeURIComponent(catalogueKey)}/loci/${labelSegment(locusLabel)}/arrangements`,
-    { query: { offset }, ...(signal ? { signal } : {}) },
+    { query: { offset, group: groupKey || undefined }, ...(signal ? { signal } : {}) },
   );
 }
 

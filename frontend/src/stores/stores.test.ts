@@ -39,6 +39,7 @@ function arrangement(overrides: Partial<Arrangement> = {}): Arrangement {
     gene_count: 10,
     genome_count: 10,
     is_recorded_reverse_complement: false,
+    group_genome_count: null,
     slots: slots(["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"]),
     ...overrides,
   };
@@ -63,6 +64,7 @@ function locusDetail(overrides: Partial<LocusDetailResponse> = {}): LocusDetailR
     pfam_reference: {},
     neighbour_display_rows: [],
     resolved_neighbour_count: 0,
+    group_anchor: null,
     ...overrides,
   };
 }

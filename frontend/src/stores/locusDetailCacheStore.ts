@@ -18,7 +18,7 @@
 import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 
-import { anchorQuery, fetchLocus } from "@/api/client";
+import { anchorQuery, fetchLocus, groupQuery } from "@/api/client";
 import type { LocusDetailResponse } from "@/api/types";
 
 import type { CatalogueKey } from "@/api/types";
@@ -31,17 +31,25 @@ export const CACHE_LIMIT = 120;
  * ⛔ Include the anchor. See the module header — the response shape depends on it.
  * `null` and the empty string are the same state (no anchor) and must produce the same key, or a
  * control that clears itself to `""` silently doubles the cache.
+ *
+ * ⛔ **And the GROUP anchor**, for the same reason and more so: `?group=` changes which arrangements are
+ * LISTED and adds a count to every one. Keyed without it, choosing a species on the locus on screen would
+ * be answered from the cache with the ungrouped response — the buttons in catalogue order, no fill, and no
+ * request made to say otherwise.
  */
 export function locusCacheKey(
   catalogueKey: CatalogueKey,
   locusLabel: string,
   anchorSampleId: string | null,
   anchorKind: AnchorKind = "catalogue",
+  groupKey: string | null = null,
 ): string {
   // ⛔ The KIND is part of the key. One BioSample can be a modelled genome of one catalogue and a
   // projected genome of another, and the two responses describe different relations — without the
   // kind, anchoring the same accession the other way would be served the previous answer.
-  return `${catalogueKey} ${locusLabel} ${anchorSampleId || ""} ${anchorSampleId ? anchorKind : ""}`;
+  const genome = `${anchorSampleId || ""} ${anchorSampleId ? anchorKind : ""}`;
+  // ⚠ Named, so a group key can never be read as an anchor and vice versa; `""` is no group, like `null`.
+  return `${catalogueKey} ${locusLabel} ${genome} ${groupKey ? `group=${groupKey}` : ""}`;
 }
 
 export const useLocusDetailCacheStore = defineStore("locusDetailCache", () => {
@@ -93,12 +101,16 @@ export const useLocusDetailCacheStore = defineStore("locusDetailCache", () => {
     locusLabel: string,
     anchorSampleId: string | null,
     anchorKind: AnchorKind = "catalogue",
+    groupKey: string | null = null,
   ): Promise<void> {
-    const key = locusCacheKey(catalogueKey, locusLabel, anchorSampleId, anchorKind);
+    const key = locusCacheKey(catalogueKey, locusLabel, anchorSampleId, anchorKind, groupKey);
     if (entries.has(key) || inFlight.value.has(key)) return;
     inFlight.value.add(key);
     try {
-      const result = await fetchLocus(catalogueKey, locusLabel, anchorQuery(anchorSampleId, anchorKind));
+      const result = await fetchLocus(catalogueKey, locusLabel, {
+        ...anchorQuery(anchorSampleId, anchorKind),
+        ...groupQuery(groupKey),
+      });
       if (result.ok) put(key, result.value);
     } finally {
       inFlight.value.delete(key);

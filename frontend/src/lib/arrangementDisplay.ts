@@ -74,15 +74,20 @@ export function differingOffsetLabels(
 
 /**
  * The one-line description of `candidate` against `base`, or `null` where there is nothing to say
- * — `base` missing, or `candidate` being rank 1 itself, which callers render as "commonest
- * arrangement" rather than as an empty line.
+ * — `base` missing, or `candidate` being the base itself, which callers render as "commonest
+ * arrangement" (or "commonest in K. pneumoniae") rather than as an empty line.
+ *
+ * ⛔ **"Is the base" is `candidate.rank === base.rank`, never `candidate.rank === 0`.** The two were the same
+ * test while the base was always rank 1. Under a group anchor the base is the GROUP's commonest — rank 4,
+ * say — and the old test then printed "commonest arrangement" under the catalogue's rank 1 (which is not
+ * the base) and "same neighbours" under the base itself.
  */
 export function arrangementDifference(
   base: DisplayableArrangement | null | undefined,
   candidate: DisplayableArrangement,
   direction: WalkDirection,
 ): string | null {
-  if (base === null || base === undefined || candidate.rank === 0) return null;
+  if (base === null || base === undefined || candidate.rank === base.rank) return null;
   const differing = differingOffsetLabels(base, candidate, direction);
   const order = candidate.is_recorded_reverse_complement ? "inverted" : null;
   if (differing.length === 0) {
@@ -95,11 +100,68 @@ export function arrangementDifference(
   return order === null ? where : `${order} · ${where}`;
 }
 
-/** The arrangement whose rank is 1 — found by RANK, never taken as `listed[0]`. */
-export function commonestArrangement<T extends DisplayableArrangement>(
-  arrangements: readonly T[],
-): T | null {
+/**
+ * What the difference line is read AGAINST.
+ *
+ * - `catalogue` — the catalogue's commonest: rank 1, found by rank. What the page has always done.
+ * - `group` — the anchored group's commonest: the first in {@link orderByGroup}. ⚠ Only where some
+ *   arrangement holds at least one of the group's genomes; where none does, the group has no commonest
+ *   here, and the catalogue's is returned rather than an arrangement chosen by a tie at zero.
+ */
+export type ArrangementBase = "catalogue" | "group";
+
+/**
+ * The arrangement the difference line compares against — found by RANK or by GROUP COUNT, never taken
+ * as `listed[0]`.
+ *
+ * ⚠ `group` needs `group_genome_count` on the rows; rows without one (no group asked for) fall back to
+ * the catalogue's base, so a caller that passes `group` on an ungrouped response cannot invent a base.
+ */
+export function commonestArrangement<
+  T extends DisplayableArrangement & { readonly group_genome_count?: number | null },
+>(arrangements: readonly T[], base: ArrangementBase = "catalogue"): T | null {
+  if (base === "group") {
+    const first = orderByGroup(arrangements)[0];
+    const count = first?.group_genome_count ?? null;
+    if (first !== undefined && count !== null && count > 0) return first;
+  }
   return arrangements.find((arrangement) => arrangement.rank === 0) ?? null;
+}
+
+/**
+ * ⭐ **The group order: the group's genome count descending, then the catalogue rank ascending** — the
+ * server's own order for `?group=`, so the buttons, the A0 card and the paged list agree on one order.
+ *
+ * ⚠ A NEW array: the caller's is `listed`, which the track indexes into, and sorting it in place would
+ * move every index the store holds. A row with no group count (`null`) sorts last, never as a zero.
+ */
+export function orderByGroup<
+  T extends { readonly rank: number; readonly group_genome_count?: number | null },
+>(arrangements: readonly T[]): T[] {
+  const count = (arrangement: T): number => arrangement.group_genome_count ?? -1;
+  return [...arrangements].sort((left, right) => count(right) - count(left) || left.rank - right.rank);
+}
+
+/**
+ * ⭐ **Where a hard-edged diagonal fill must stop for its AREA to equal `share`.**
+ *
+ * The button is filled with `linear-gradient(to top right, C t, transparent t)`. For a `to <corner>`
+ * gradient the 0 % line passes through the bottom-left corner and the 100 % line through the top-right,
+ * with every iso-line parallel to the other diagonal — so in coordinates normalised to the box, the
+ * gradient position of a point is (u + v) / 2 WHATEVER the aspect ratio. The filled region is the corner
+ * triangle u + v < 2t, of area
+ *
+ *     f(t) = 2t²             for t ≤ ½
+ *     f(t) = 1 − 2(1 − t)²   for t > ½
+ *
+ * and this is f's inverse. ⛔ **Never `t = share`**: a stop at 25 % fills 12.5 % of the box, under-drawing
+ * every minority by up to half, and the eye reads AREA, not the stop.
+ *
+ * Clamped to [0, 1]: a share outside it is a data fault, and a stop past the corner draws nothing more.
+ */
+export function diagonalFillStop(share: number): number {
+  const s = Math.min(1, Math.max(0, share));
+  return s <= 0.5 ? Math.sqrt(s / 2) : 1 - Math.sqrt((1 - s) / 2);
 }
 
 function viewOf(

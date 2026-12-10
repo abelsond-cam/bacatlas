@@ -27,9 +27,11 @@ import {
   slotsInDisplayOrder,
   strandRelationAsShown,
 } from "@/lib/slotSpaces";
+import { commonestArrangement } from "@/lib/arrangementDisplay";
 import { type WalkDirection, walkDirectionAfterStep } from "@/lib/walkDirection";
 
 import { useAnchorGenomeStore } from "./anchorGenomeStore";
+import { useGroupAnchorStore } from "./groupAnchorStore";
 import { useLocusDetailCacheStore } from "./locusDetailCacheStore";
 import { useLocusNavigationStore } from "./locusNavigationStore";
 
@@ -37,6 +39,7 @@ export const useTrackDisplayStore = defineStore("trackDisplay", () => {
   const navigation = useLocusNavigationStore();
   const cache = useLocusDetailCacheStore();
   const { sampleId: anchorSampleId, kind: anchorKind } = storeToRefs(useAnchorGenomeStore());
+  const { groupKey } = storeToRefs(useGroupAnchorStore());
   const { drawable, walkDirection } = storeToRefs(navigation);
 
   /**
@@ -103,20 +106,37 @@ export const useTrackDisplayStore = defineStore("trackDisplay", () => {
     // ⚠ And WHICH genome: two anchors can carry identical ranks here, and switching between them
     // must still re-derive, as `app.js::setAnchor` always did. The response does not name the genome,
     // so the store's own anchor supplies it.
-    return `${detail.locus.label}|${anchorSampleId.value ?? ""}|${anchorKind.value}|${anchorBlock}`;
+    // ⭐ And which GROUP the response was ordered for — read from the RESPONSE, which names it: choosing a
+    // species on the locus on screen must re-derive the default, or the track keeps drawing the catalogue's
+    // commonest under buttons that now put the species' commonest first.
+    const group = detail.group_anchor?.key ?? "";
+    return `${detail.locus.label}|${anchorSampleId.value ?? ""}|${anchorKind.value}|${anchorBlock}|${group}`;
   }
 
   /**
-   * The anchored genome's arrangement if it carries one, else rank 1.
+   * The anchored genome's arrangement if it carries one; else, under a GROUP anchor, the group's
+   * commonest; else rank 1.
    *
    * ⛔ Takes the FIRST of the anchor's ranks. A genome at rho > 1 sits in two arrangements at one
    * locus and the track can only draw one of them — the same rule as the published page's bisect,
    * which returns the lowest rank for exactly this reason.
+   *
+   * ⭐ **The genome decides what is drawn; the group decides the order.** So the genome's arrangement
+   * wins whenever there is one, and the group's commonest is drawn only where no genome says otherwise —
+   * which is what puts the drawn button FIRST in the group's order, where the fan and the difference
+   * line both expect the base to be. ⚠ A group with no genome at this locus has no commonest here, and
+   * `commonestArrangement` then returns the catalogue's own.
    */
   function defaultArrangementIndex(detail: LocusDetailResponse | null): number {
     if (detail === null) return 0;
     const ranks = detail.anchor.arrangement_ranks;
-    if (ranks.length === 0) return 0;
+    if (ranks.length === 0) {
+      if ((detail.group_anchor ?? null) === null) return 0;
+      const listed = detail.arrangements.listed;
+      const base = commonestArrangement(listed, "group");
+      const index = base === null ? -1 : listed.indexOf(base);
+      return index >= 0 ? index : 0;
+    }
     const wanted = Math.min(...ranks);
     const index = detail.arrangements.listed.findIndex(
       (arrangement) => arrangement.rank === wanted,
@@ -303,7 +323,8 @@ export const useTrackDisplayStore = defineStore("trackDisplay", () => {
    * prefetch the reader did not ask for must leave no trace when it fails.
    */
   function prefetchNeighbour(catalogueKey: CatalogueKey, locusLabel: string): void {
-    void cache.prefetch(catalogueKey, locusLabel, anchorSampleId.value, anchorKind.value);
+    // ⚠ With the group: a prefetch cached under the ungrouped key would never be read by a grouped walk.
+    void cache.prefetch(catalogueKey, locusLabel, anchorSampleId.value, anchorKind.value, groupKey.value);
   }
 
   function toggleFocalPopover(): void {

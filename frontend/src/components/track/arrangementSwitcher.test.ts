@@ -4,7 +4,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
-import type { Arrangement, Locus } from "@/api/types";
+import type { Arrangement, GroupAnchor, Locus } from "@/api/types";
 import { SIGNED_OFFSETS, type NeighbourSlot } from "@/lib/slotSpaces";
 import { FORWARD } from "@/lib/walkDirection";
 
@@ -27,6 +27,7 @@ function arrangement(rank: number, genes: number, overrides: Partial<Arrangement
     gene_count: genes,
     genome_count: genes,
     is_recorded_reverse_complement: false,
+    group_genome_count: null,
     slots: slotsFrom(NEIGHBOURS),
     ...overrides,
   };
@@ -222,5 +223,161 @@ describe("↺ an inverted row", () => {
     expect(switcher.findAll(".arr-opt")[1]!.attributes("title")).toBe(
       "30 of 100 member genes, in 30 genomes — displayed reverse-complemented",
     );
+  });
+});
+
+/**
+ * ⭐ **Under a GROUP anchor** ("Anchor to species:", David 2026-12-10): the buttons are ordered by the
+ * group's genome count, filled with a hard-edged diagonal of area = the group's share, and described
+ * against the GROUP's commonest. Every expected value below is written out, never read back from the
+ * component.
+ */
+describe("⭐ a group anchor orders, fills and re-bases the buttons", () => {
+  const KP: GroupAnchor = {
+    axis: "species",
+    key: "kp",
+    label: "Klebsiella pneumoniae",
+    catalogue_genome_count: 3_000,
+    locus_genome_count: 2_900,
+  };
+
+  /** Rank 0 is the catalogue's commonest; rank 3 holds the most K. pneumoniae. Neighbours differ at A-5. */
+  const GROUPED: Arrangement[] = [
+    arrangement(0, 60, { genome_count: 500, group_genome_count: 100 }),
+    arrangement(1, 30, { genome_count: 200, group_genome_count: 50, slots: slotsFrom(["90", ...NEIGHBOURS.slice(1)]) }),
+    arrangement(3, 20, { genome_count: 412, group_genome_count: 380, slots: slotsFrom(["99", ...NEIGHBOURS.slice(1)]) }),
+    arrangement(5, 5, { genome_count: 50, group_genome_count: 50, slots: slotsFrom(["99", ...NEIGHBOURS.slice(1)]) }),
+  ];
+
+  function grouped(props: Partial<InstanceType<typeof ArrangementSwitcher>["$props"]> = {}) {
+    return mountSwitcher({ arrangements: GROUPED, total: 9, groupAnchor: KP, groupName: "K. pneumoniae", ...props });
+  }
+
+  /** The stop the inline gradient was drawn at, as a fraction. */
+  function stopOf(button: ReturnType<ReturnType<typeof grouped>["find"]>): number {
+    const image = (button.element as HTMLElement).style.backgroundImage;
+    const match = /var\(--group-fill\) ([\d.]+)%, transparent ([\d.]+)%/.exec(image);
+    if (match === null) throw new Error(`no hard-edged group fill in ${JSON.stringify(image)}`);
+    // ⛔ A hard edge: the coloured stop and the transparent one sit at the SAME position.
+    expect(match[1]).toBe(match[2]);
+    return Number(match[1]) / 100;
+  }
+
+  /** The area a `to top right` fill to stop t covers — the closed form, written here independently. */
+  function areaOf(t: number): number {
+    return t <= 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t);
+  }
+
+  it("⭐ orders the buttons by the group's genome count, then rank — not by the catalogue's rank", () => {
+    const ranks = grouped().findAll(".arr-rank").map((rank) => rank.text());
+    // 380 > 100 > 50 = 50, the tie broken by rank (#2 before #6).
+    expect(ranks).toEqual(["#4", "#1", "#2", "#6"]);
+  });
+
+  it("⛔ still emits the row's INDEX in `arrangements`, which the track selects by — not its place on screen", async () => {
+    const switcher = grouped();
+    await switcher.findAll(".arr-opt")[0]!.trigger("click");
+    // The first button on screen is rank 3, the THIRD row of the prop.
+    expect(switcher.emitted("select")).toEqual([[2]]);
+  });
+
+  it("marks the drawn button by index whatever order it is shown in", () => {
+    const switcher = grouped({ selectedIndex: 2 });
+    const on = switcher.findAll(".arr-opt").filter((button) => button.classes("on"));
+    expect(on.map((button) => button.find(".arr-rank").text())).toEqual(["#4"]);
+  });
+
+  it.each([
+    [0, 0],
+    [25, 0.25],
+    [50, 0.5],
+    [80, 0.8],
+    [100, 1],
+    [380, 380 / 412],
+  ])("⛔ %s of the neighbourhood's genomes → a fill whose AREA is %s", (groupCount, share) => {
+    const genomeCount = groupCount === 380 ? 412 : 100;
+    const switcher = mountSwitcher({
+      arrangements: [arrangement(0, 60, { genome_count: genomeCount, group_genome_count: groupCount })],
+      total: 4,
+      groupAnchor: KP,
+      groupName: "K. pneumoniae",
+    });
+    const t = stopOf(switcher.find(".arr-opt"));
+    expect(areaOf(t)).toBeCloseTo(share, 4);
+  });
+
+  it("⛔ a share of ZERO is still drawn — as no fill — and still stated, never skipped as falsy", () => {
+    const switcher = mountSwitcher({
+      arrangements: [arrangement(0, 60, { genome_count: 12, group_genome_count: 0 }), arrangement(1, 30)],
+      total: 4,
+      groupAnchor: KP,
+      groupName: "K. pneumoniae",
+    });
+    const button = switcher.findAll(".arr-opt").find((b) => b.find(".arr-rank").text() === "#1")!;
+    expect(stopOf(button)).toBe(0);
+    expect(button.attributes("title")).toContain("0 of 12 genomes in this neighbourhood are K. pneumoniae");
+  });
+
+  it("⭐ the tooltip says what the fill is, over the NEIGHBOURHOOD's genomes", () => {
+    const first = grouped().findAll(".arr-opt")[0]!;
+    expect(first.attributes("title")).toContain("380 of 412 genomes in this neighbourhood are K. pneumoniae");
+    // …beside what it always said.
+    expect(first.attributes("title")).toContain("20 of 100 member genes, in 412 genomes");
+  });
+
+  it("⛔ the difference line is read against the GROUP's commonest, which is labelled as the group's", () => {
+    const switcher = grouped();
+    const byRank = Object.fromEntries(
+      switcher.findAll(".arr-opt").map((b) => [b.find(".arr-rank").text(), b.find(".arr-diff").text()]),
+    );
+    expect(byRank["#4"]).toBe("commonest in K. pneumoniae");
+    // Rank 1 is the CATALOGUE's commonest, and is now described against rank 4 rather than called commonest.
+    expect(byRank["#1"]).toBe("differs at A-5");
+    expect(byRank["#6"]).toBe("same neighbours");
+    expect(Object.values(byRank)).not.toContain("commonest arrangement");
+  });
+
+  it("⭐ names the group with its denominator under the buttons", () => {
+    const line = grouped().find(".arr-group-line");
+    expect(line.text()).toBe(
+      "Ordered for K. pneumoniae: 2,900 of its 3,000 genomes carry this locus. " +
+        "Each neighbourhood's shading is the share of its genomes that are K. pneumoniae.",
+    );
+    expect(line.classes()).not.toContain("muted");
+  });
+
+  it("⛔ says so when NONE of the group is here — and then the base is the catalogue's again", () => {
+    const switcher = mountSwitcher({
+      arrangements: [
+        arrangement(0, 60, { group_genome_count: 0 }),
+        arrangement(1, 30, { group_genome_count: 0, slots: slotsFrom(["90", ...NEIGHBOURS.slice(1)]) }),
+      ],
+      total: 4,
+      groupAnchor: { ...KP, locus_genome_count: 0 },
+      groupName: "K. pneumoniae",
+    });
+    const line = switcher.find(".arr-group-line");
+    expect(line.text()).toBe(
+      "None of K. pneumoniae's 3,000 genomes carries this locus — the neighbourhoods are in the catalogue's order.",
+    );
+    expect(line.classes()).toContain("muted");
+    expect(switcher.findAll(".arr-diff").map((d) => d.text())).toEqual(["commonest arrangement", "differs at A-5"]);
+  });
+
+  it("⭐ the genome anchor coexists: its ⚓ stays on ITS arrangement, wherever the group puts it", () => {
+    const switcher = grouped({ anchorRanks: [5], anchorGenomeName: "SAMEA1", selectedIndex: 3 });
+    const anchored = switcher.findAll(".arr-opt").filter((b) => b.classes("anchored"));
+    expect(anchored.map((b) => b.find(".arr-rank").text())).toEqual(["#6"]);
+    expect(anchored[0]!.classes()).toContain("on");
+    expect(switcher.find(".arr-anchored").text()).toBe("Anchored to SAMEA1");
+    expect(switcher.find(".arr-group-line").exists()).toBe(true);
+  });
+
+  it("⛔ with NO group: no fill, no group line, catalogue order — exactly as before", () => {
+    const switcher = mountSwitcher({ arrangements: GROUPED.map((a) => ({ ...a, group_genome_count: null })), total: 9 });
+    expect(switcher.findAll(".arr-rank").map((rank) => rank.text())).toEqual(["#1", "#2", "#4", "#6"]);
+    expect(switcher.findAll(".arr-opt").every((b) => (b.element as HTMLElement).style.backgroundImage === "")).toBe(true);
+    expect(switcher.find(".arr-group-line").exists()).toBe(false);
+    expect(switcher.findAll(".arr-diff")[0]!.text()).toBe("commonest arrangement");
   });
 });

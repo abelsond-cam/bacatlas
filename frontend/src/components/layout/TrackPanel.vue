@@ -19,6 +19,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import type { CatalogueKey, NeighbourDisplayRow } from "@/api/types";
 import AnchorGenomeBox from "@/components/anchor/AnchorGenomeBox.vue";
+import GroupAnchorBox from "@/components/anchor/GroupAnchorBox.vue";
 import OwnGenomesBox from "@/components/anchor/OwnGenomesBox.vue";
 import LocusTrail from "@/components/navigation/LocusTrail.vue";
 import ArrangementPopover from "@/components/popover/ArrangementPopover.vue";
@@ -32,6 +33,7 @@ import { placePopover } from "@/lib/popoverPlacement";
 import type { WalkDirection } from "@/lib/walkDirection";
 import { useAnchorGenomeStore } from "@/stores/anchorGenomeStore";
 import { useArrangementBrowserStore } from "@/stores/arrangementBrowserStore";
+import { useGroupAnchorStore } from "@/stores/groupAnchorStore";
 import { useLocusNavigationStore } from "@/stores/locusNavigationStore";
 import { useTrackDisplayStore } from "@/stores/trackDisplayStore";
 
@@ -55,6 +57,19 @@ const track = useTrackDisplayStore();
 const browser = useArrangementBrowserStore();
 const { displayName: anchorGenomeName, kind: anchorKind } = storeToRefs(useAnchorGenomeStore());
 const { view, drawable, trail, displayNames, walkDirection } = storeToRefs(navigation);
+const groupStore = useGroupAnchorStore();
+
+/**
+ * ⭐ The group the DRAWN response was ordered for, and its name as the page prints it (`K. pneumoniae`).
+ *
+ * ⛔ From the response, never from the control: while a new species' response is in flight the previous
+ * track stays up, and its buttons must go on describing the group THEY were fetched for. `?? null`
+ * because a response from before shape 11 carries no such key, and that is no group.
+ */
+const groupAnchor = computed(() => drawable.value?.group_anchor ?? null);
+const groupName = computed(() =>
+  groupAnchor.value === null ? null : groupStore.shortLabel(groupAnchor.value.label),
+);
 
 /**
  * ⭐ The locus as a whole, at the apex of the neighbourhood fan: "n genes · x % of genomes" (David,
@@ -287,6 +302,8 @@ function jump(locus: string): void {
             :members-without-a-neighbourhood="drawable.arrangements.members_without_a_neighbourhood"
             :walk-direction="walkDirection"
             :arrangements-not-shown="browser.arrangementsNotShown"
+            :group-anchor="groupAnchor"
+            :group-name="groupName"
             :load-status="browser.status"
             :load-failure-detail="browser.lastFailure?.detail ?? null"
             @load-more="browser.loadMore()"
@@ -309,6 +326,10 @@ function jump(locus: string): void {
                is what makes them read as a choice rather than as two unrelated controls.
                ⚠ `.legend` is the class "CHOOSE A MICROBE TO NAVIGATE:" already uses, so the two
                headers are the same kind of thing on the page rather than merely similar. -->
+          <!-- ⭐ The GROUP anchor is the gutter's TOP row (David, 2026-12-10), above the genome question: it
+               orders and shades the buttons, and the genome below still decides which one is drawn. It
+               renders nothing at all on a catalogue with no group axis. -->
+          <GroupAnchorBox />
           <span class="legend arr-gutter-head">Anchor to:</span>
           <AnchorGenomeBox :catalogue-key="catalogueKey" placement="track" />
           <OwnGenomesBox :species-key="speciesKey" />
@@ -323,6 +344,8 @@ function jump(locus: string): void {
           :membership-is-complete="drawable.arrangements.membership_is_complete"
           :projected-copies="drawable.anchor.kind === 'projected' ? drawable.anchor.projected_copies : null"
           :walk-direction="walkDirection"
+          :group-anchor="groupAnchor"
+          :group-name="groupName"
           @select="track.selectArrangement($event)"
         />
         <BandKey />

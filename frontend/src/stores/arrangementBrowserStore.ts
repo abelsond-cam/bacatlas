@@ -57,14 +57,27 @@ export const useArrangementBrowserStore = defineStore("arrangementBrowser", () =
    * the same reason: the route changes the instant the reader clicks, so a route watcher would
    * clear the list while the previous locus is still on screen. Flipping the walk direction is the
    * same locus seen the other way round and must not throw the list away either.
+   *
+   * ⛔ **And on the drawn GROUP.** Pages are walked in the group's order and carry the group's counts,
+   * so pages fetched under one species are wrong under another — and the merge below lets a fetched row
+   * OVERWRITE the listed one of the same rank, so a stale page would paint the previous species' counts
+   * over the new response's. Keyed on the response's own `group_anchor`, so the reset lands with it.
    */
   watch(
-    () => drawable.value?.locus.label ?? null,
-    (label, previousLabel) => {
-      if (label === previousLabel) return;
+    () => {
+      const detail = drawable.value;
+      return detail === null ? null : `${detail.locus.label}|${drawnGroupKey(detail)}`;
+    },
+    (key, previousKey) => {
+      if (key === previousKey) return;
       reset();
     },
   );
+
+  /** The group the drawn response was ordered for — what every page of ITS list must be asked under. */
+  function drawnGroupKey(detail: { readonly group_anchor?: { readonly key: string } | null } | null): string {
+    return detail?.group_anchor?.key ?? "";
+  }
 
   function reset(): void {
     // ⚠ Cancel first. A page still in flight belongs to the locus that is going away, and the lane
@@ -124,11 +137,15 @@ export const useArrangementBrowserStore = defineStore("arrangementBrowser", () =
     // ⚠ The offset is the FETCHED prefix length, never `rows.length` — an anchored row spliced in
     // past the cut would otherwise skip a page's worth of arrangements that were never fetched.
     const offset = fetched.value.length;
+    // ⛔ The drawn response's group, not the control's: a page is an offset into ONE order, and the order
+    // is the one the listed rows on screen were fetched under.
+    const group = drawnGroupKey(drawable.value) || null;
     const outcome = await LANES.arrangements.run((signal) =>
-      fetchArrangementPage(species, label, offset, signal),
+      fetchArrangementPage(species, label, offset, signal, group),
     );
     if (outcome.superseded) return;
     if ((drawable.value?.locus.label ?? null) !== label) return;
+    if ((drawnGroupKey(drawable.value) || null) !== group) return;
 
     if (!outcome.result.ok) {
       lastFailure.value = outcome.result;

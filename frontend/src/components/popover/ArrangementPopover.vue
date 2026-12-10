@@ -14,17 +14,23 @@
  *
  * ⚠ **The published card claimed "every one of them listed below"** and was right to: its payload
  * was uncapped at 100 genomes. This one lists what it has and says so — see `arrangementBrowserStore`.
+ *
+ * ⭐ **Under a GROUP anchor the list is in the GROUP's order** — the same order as the buttons under the
+ * track (group genome count desc, then rank), read against the same base (the group's commonest), and
+ * each row says how many of its genomes are the group's. The pages behind "Show more" are asked for
+ * with the same group, so the list grows in that order (`arrangementBrowserStore`).
  */
 import { computed } from "vue";
 
-import type { Arrangement, Locus } from "@/api/types";
-import { arrangementDifference, commonestArrangement } from "@/lib/arrangementDisplay";
+import type { Arrangement, GroupAnchor, Locus } from "@/api/types";
+import { arrangementDifference, commonestArrangement, orderByGroup } from "@/lib/arrangementDisplay";
 import { pluralise, sharePercent } from "@/lib/formatting";
+import { genomesText } from "@/lib/groupAnchorDisplay";
 import type { WalkDirection } from "@/lib/walkDirection";
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   locus: Locus;
-  /** What to list — the merged set, in rank order. */
+  /** What to list — the merged set. Shown in rank order, or in the group's order under a group anchor. */
   arrangements: readonly Arrangement[];
   /** ⛔ Every arrangement this locus has. Never moved by any cap, and never counted off the list. */
   total: number;
@@ -45,23 +51,42 @@ const props = defineProps<{
   loadStatus: "idle" | "pending" | "ready" | "failed";
   /** The server's own sentence when the last page failed. */
   loadFailureDetail?: string | null;
-}>();
+  /** ⭐ The group the drawn response was ordered for (`group_anchor`), or `null` for none. */
+  groupAnchor?: GroupAnchor | null;
+  /** The group as the page prints it — `K. pneumoniae`. Falls back to the response's full label. */
+  groupName?: string | null;
+}>(), { loadFailureDetail: null, groupAnchor: null, groupName: null });
 
 const emit = defineEmits<{ loadMore: []; close: [] }>();
 
 const size = computed(() => props.locus.gene_count);
 
-/** ⛔ By RANK, never `arrangements[0]` — a page fetched past the cut has no rank 1 in it. */
-const base = computed(() => commonestArrangement(props.arrangements));
+const isGrouped = computed(() => props.groupAnchor !== null);
+const groupLabel = computed(() => props.groupName ?? props.groupAnchor?.label ?? "");
+
+/**
+ * ⛔ By RANK, never `arrangements[0]` — a page fetched past the cut has no rank 1 in it. Under a group
+ * anchor, the GROUP's commonest — the same base the buttons are described against.
+ */
+const base = computed(() => commonestArrangement(props.arrangements, isGrouped.value ? "group" : "catalogue"));
+const baseText = computed(() =>
+  isGrouped.value && (base.value?.group_genome_count ?? 0) > 0
+    ? `commonest in ${groupLabel.value}`
+    : "commonest arrangement",
+);
 
 const rows = computed(() =>
-  props.arrangements.map((arrangement) => ({
+  (isGrouped.value ? orderByGroup(props.arrangements) : props.arrangements).map((arrangement) => ({
     rank: arrangement.rank,
     geneCount: arrangement.gene_count,
     genomeCount: arrangement.genome_count,
     share: size.value > 0 ? arrangement.gene_count / size.value : 0,
-    difference:
-      arrangementDifference(base.value, arrangement, props.walkDirection) ?? "commonest arrangement",
+    difference: arrangementDifference(base.value, arrangement, props.walkDirection) ?? baseText.value,
+    // ⚠ `!== null`: a row holding none of the group's genomes says "0 of …", it is not left blank.
+    groupText:
+      isGrouped.value && arrangement.group_genome_count !== null
+        ? `${arrangement.group_genome_count.toLocaleString()} of ${genomesText(arrangement.genome_count)} are ${groupLabel.value}`
+        : null,
     isDrawn: arrangement.rank === props.selectedRank,
     isAnchored: props.anchorRanks.includes(arrangement.rank),
     isInverted: arrangement.is_recorded_reverse_complement,
@@ -154,6 +179,7 @@ const tail = computed(() => {
             <span v-if="row.isInverted" class="arr-inv" title="Displayed reversed: the same neighbourhood with this locus inverted relative to it">↺</span>
           </div>
           <div class="alt-desc">{{ row.difference }}</div>
+          <div v-if="row.groupText !== null" class="alt-desc alt-group">{{ row.groupText }}</div>
         </div>
         <div class="alt-n">{{ row.geneCount }} · {{ sharePercent(row.share) }}</div>
       </div>

@@ -110,9 +110,18 @@ export interface UnirefFamily {
 }
 
 export interface Arrangement {
+  /** ⚠ The CATALOGUE's rank, 0-based, kept whatever order a group anchor lists the rows in. */
   readonly rank: number;
   readonly gene_count: number;
   readonly genome_count: number;
+  /**
+   * ⭐ How many of the ANCHORED GROUP's genomes carry this arrangement — the numerator of the button's
+   * diagonal fill, whose denominator is `genome_count` above. (Shape 11.)
+   *
+   * ⛔ `null` when no group is anchored, and that is NOT a measured zero: a `0` here says "none of this
+   * species' genomes sit in this neighbourhood", which is a finding. Test `!== null`.
+   */
+  readonly group_genome_count: number | null;
   /**
    * ⚠ INTRINSIC to the arrangement — what the badge and the "recorded at" footnote describe. It is
    * NOT display mirroring, and composing the two is `displayMirrorApplied`'s job.
@@ -431,6 +440,49 @@ export interface LocusDetailResponse {
   /** ⭐ The 15–303-locus fan-out, answered in THIS response rather than in that many more. */
   readonly neighbour_display_rows: readonly NeighbourDisplayRow[];
   readonly resolved_neighbour_count: number;
+  /**
+   * ⭐ The GROUP this response was ordered for — `?group=<key>` — or `null` when none was asked for.
+   * (Shape 11.) With one, `arrangements.listed` is the group's top few by `group_genome_count` (ties by
+   * rank) plus whichever the anchored genome carries, and every arrangement carries its group count.
+   *
+   * ⚠ Read from the RESPONSE, never from the store's selection: while a new group's response is in
+   * flight the track still draws the previous one, and its fill must describe what it was fetched for.
+   */
+  readonly group_anchor: GroupAnchor | null;
+}
+
+/**
+ * ⭐ **A group of the catalogue's genomes the page can anchor to** — a species of a genus catalogue
+ * today; a sublineage or ST of a species, or a genus of a family, later. Built around the AXIS, never
+ * around "species", so the same control and the same fill serve every one of them.
+ */
+export type GroupAxis = string;
+
+/** One group on the shell's menu, in the server's `display_order` (genome count desc, then key). */
+export interface GenomeGroup {
+  /** What `?group=` sends. Opaque to the page. */
+  readonly key: string;
+  /** The full name — `Klebsiella pneumoniae`. The page abbreviates the genus itself; never stored short. */
+  readonly label: string;
+  /** ⚠ The group's genomes in the CATALOGUE — not at any one locus. */
+  readonly genome_count: number;
+}
+
+/** The shell's `group_axis` block: which axis this catalogue anchors on, and its groups. */
+export interface GroupAxisMenu {
+  readonly axis: GroupAxis;
+  readonly groups: readonly GenomeGroup[];
+}
+
+/** The locus response's `group_anchor` block. */
+export interface GroupAnchor {
+  readonly axis: GroupAxis;
+  readonly key: string;
+  readonly label: string;
+  /** ⛔ The group's genomes in the whole catalogue — the note line's denominator. */
+  readonly catalogue_genome_count: number;
+  /** How many of them carry ≥ 1 gene at THIS locus. ⚠ `0` is a measured answer and is said, never hidden. */
+  readonly locus_genome_count: number;
 }
 
 /**
@@ -754,9 +806,27 @@ export function asCatalogueKey(key: string): CatalogueKey {
  * ⛔ Only catalogues the server OFFERS are listed. One that is loaded but staged is absent from
  * here and still reachable by key, so never gate a load on membership of this list.
  */
+/**
+ * ⛔ **The taxonomic levels a catalogue can be over — pinned to `pathogen_species`' CHECK constraint**, and
+ * in the order the level picker offers them: broadest first. A bare `string` would let a typo compile
+ * and sort the picker by whatever order the strings happened to arrive in.
+ */
+export const TAXONOMIC_RANKS = ["family", "genus", "species", "subspecies"] as const;
+export type TaxonomicRank = (typeof TAXONOMIC_RANKS)[number];
+
 export interface CatalogueEntry {
   readonly key: CatalogueKey;
-  readonly species: { readonly key: string; readonly scientific_name: string };
+  /**
+   * ⚠ "species" is the column's name, not a rank: a GENUS catalogue's row says `taxonomic_rank: "genus"`
+   * here. The level picker is built from this field. (Shape 11.)
+   */
+  readonly species: {
+    readonly key: string;
+    readonly scientific_name: string;
+    readonly taxonomic_rank: TaxonomicRank;
+  };
+  /** The axis this catalogue's page anchors on (`"species"` for a genus), or `null` for none. */
+  readonly group_axis: GroupAxis | null;
   /**
    * ⭐ **THE COHORT — what this option NAMES, and the picker's axis since 2026-10-27.** It replaced
    * a `model` block of which only `step_count` was ever rendered.
@@ -860,6 +930,12 @@ export interface SpeciesCatalogueResponse {
   readonly example_loci: readonly string[];
   /** The example chips as drawn: name, and the UniRef50 families the chip quotes. */
   readonly example_locus_rows: readonly ExampleLocusRow[];
+  /**
+   * ⭐ The group menu the "Anchor to species:" control offers, or `null` for a catalogue with no axis —
+   * and then the control is REMOVED, not disabled. (Shape 11.) On the shell because building it needs
+   * an aggregate, and the shell is the one route allowed one.
+   */
+  readonly group_axis: GroupAxisMenu | null;
 }
 
 export interface ExampleLocusRow {
@@ -873,6 +949,10 @@ export interface SpeciesListResponse {
     readonly key: string;
     readonly scientific_name: string;
     readonly ncbi_taxonomy_id: number | null;
+    /** ⚠ The row's own level — `klebsiella` is a `genus`. The microbe list shows one level at a time. (Shape 11.) */
+    readonly taxonomic_rank: TaxonomicRank;
+    /** The taxon this one sits under (`klebsiella` for `kp`), or `null`. */
+    readonly parent_key: string | null;
     /** ⚠ A species with nothing published is LISTED with `false`, never filtered out. */
     readonly published: boolean;
     readonly genome_count: number | null;

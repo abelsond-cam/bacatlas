@@ -40,8 +40,17 @@ const species = useSpeciesCatalogueStore();
 const own = useOwnGenomesStore();
 const navigation = useLocusNavigationStore();
 const tabs = useViewTabStore();
-const { speciesList, catalogue, current, publishedSpecies, catalogueKey, cataloguesForCurrentSpecies } =
-  storeToRefs(species);
+const {
+  speciesList,
+  catalogue,
+  current,
+  publishedSpecies,
+  catalogueKey,
+  cataloguesForCurrentSpecies,
+  speciesAtCurrentLevel,
+  levelOptions,
+  currentLevel,
+} = storeToRefs(species);
 const { drawable, hash } = storeToRefs(navigation);
 const { view } = storeToRefs(tabs);
 
@@ -230,8 +239,12 @@ onBeforeUnmount(() => window.removeEventListener("hashchange", onHashChange));
     :collection-genome-count="current?.pangenome.genome_count ?? null"
     @go="go"
   />
+  <!-- ⚠ The strip lists the CURRENT LEVEL's microbes; every other consumer of the species list (the
+       dialog above, the address resolution) still sees all of them. -->
   <SpeciesStrip
-    :species="publishedSpecies"
+    :levels="levelOptions"
+    :level="currentLevel"
+    :species="speciesAtCurrentLevel"
     :species-key="current?.species.key ?? null"
     :catalogue-key="catalogueKey"
     :catalogues="cataloguesForCurrentSpecies"

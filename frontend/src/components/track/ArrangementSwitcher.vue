@@ -29,15 +29,32 @@
  * nothing places `.arr-row` in the grid, so it auto-flowed into the 260 px anchor gutter and the
  * buttons stacked into a column down the left of the page — plausible, and wrong, and invisible to
  * every test until the page was rendered beside the published one.
+ *
+ * ⭐ **Under a GROUP anchor** ("Anchor to species:", David 2026-12-10) three things change and nothing
+ * else does: the buttons are ORDERED by how many of the group's genomes each holds (then by rank); each
+ * is FILLED with a hard-edged diagonal whose area is the group's share of its genomes; and the
+ * difference line is read against the GROUP's commonest rather than the catalogue's. The emitted value
+ * is still the index into `arrangements` — the order on screen is presentation, and the track selects
+ * by index into `listed`.
+ *
+ * ⛔ The fill's geometry is INLINE (`lib/groupAnchorDisplay.diagonalFillImage`): jsdom loads no
+ * stylesheet, so an inline style is the only version of it a test can measure — `NeighbourGeneSlot`'s
+ * rule. Only its colour, `--group-fill`, lives in `app.css`.
  */
 import { computed } from "vue";
 
-import type { Arrangement, Locus, ProjectedCopy } from "@/api/types";
-import { arrangementDifference, commonestArrangement } from "@/lib/arrangementDisplay";
+import type { Arrangement, GroupAnchor, Locus, ProjectedCopy } from "@/api/types";
+import { arrangementDifference, commonestArrangement, orderByGroup } from "@/lib/arrangementDisplay";
 import { sharePercent } from "@/lib/formatting";
+import {
+  diagonalFillImage,
+  genomesText,
+  groupShare,
+  groupShareSentence,
+} from "@/lib/groupAnchorDisplay";
 import type { WalkDirection } from "@/lib/walkDirection";
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   locus: Locus;
   /** The rows the track holds slots for — offer nothing else. */
   arrangements: readonly Arrangement[];
@@ -60,30 +77,92 @@ const props = defineProps<{
    */
   projectedCopies: readonly ProjectedCopy[] | null;
   walkDirection: WalkDirection;
-}>();
+  /**
+   * ⭐ The group the RESPONSE was ordered for (`group_anchor`), or `null` for none — and then every line
+   * below is exactly what it was before groups existed.
+   */
+  groupAnchor?: GroupAnchor | null;
+  /** The group as the page prints it — `K. pneumoniae`. Falls back to the response's full label. */
+  groupName?: string | null;
+}>(), { groupAnchor: null, groupName: null });
 
 const emit = defineEmits<{ select: [index: number] }>();
 
 const size = computed(() => props.locus.gene_count);
-const base = computed(() => commonestArrangement(props.arrangements));
+const isGrouped = computed(() => props.groupAnchor !== null);
+const groupLabel = computed(() => props.groupName ?? props.groupAnchor?.label ?? "");
+/**
+ * ⭐ What the difference line is read against: the GROUP's commonest under a group anchor, the
+ * catalogue's otherwise. ⚠ A group with none of its genomes here has no commonest, and
+ * `commonestArrangement` hands back the catalogue's — which is then labelled as the catalogue's.
+ */
+const base = computed(() => commonestArrangement(props.arrangements, isGrouped.value ? "group" : "catalogue"));
+const baseIsTheGroups = computed(
+  () => isGrouped.value && base.value !== null && (base.value.group_genome_count ?? 0) > 0,
+);
+const baseText = computed(() =>
+  baseIsTheGroups.value ? `commonest in ${groupLabel.value}` : "commonest arrangement",
+);
+
+/**
+ * ⛔ The order on screen is the GROUP's under a group anchor; `index` stays the row's index in
+ * `arrangements`, because that is what the track selects by. Sorting the prop itself would move every
+ * index the store holds.
+ */
+const ordered = computed(() => {
+  const indexed = props.arrangements.map((arrangement, index) => ({ ...arrangement, index }));
+  return isGrouped.value ? orderByGroup(indexed) : indexed;
+});
 
 const options = computed(() =>
-  props.arrangements.map((arrangement, index) => ({
-    index,
-    rank: arrangement.rank,
-    genomeCount: arrangement.genome_count,
-    share: size.value > 0 ? arrangement.gene_count / size.value : 0,
-    isDrawn: index === props.selectedIndex,
-    isAnchored: props.anchorRanks.includes(arrangement.rank),
-    isInverted: arrangement.is_recorded_reverse_complement,
-    difference:
-      arrangementDifference(base.value, arrangement, props.walkDirection) ?? "commonest arrangement",
-    tooltip:
-      `${arrangement.gene_count} of ${size.value} member genes, in ` +
-      `${arrangement.genome_count} genomes` +
-      (arrangement.is_recorded_reverse_complement ? " — displayed reverse-complemented" : ""),
-  })),
+  ordered.value.map((arrangement) => {
+    const groupCount = isGrouped.value ? arrangement.group_genome_count : null;
+    const fillShare = groupCount === null ? null : groupShare(groupCount, arrangement.genome_count);
+    return {
+      index: arrangement.index,
+      rank: arrangement.rank,
+      genomeCount: arrangement.genome_count,
+      share: size.value > 0 ? arrangement.gene_count / size.value : 0,
+      isDrawn: arrangement.index === props.selectedIndex,
+      isAnchored: props.anchorRanks.includes(arrangement.rank),
+      isInverted: arrangement.is_recorded_reverse_complement,
+      difference: arrangementDifference(base.value, arrangement, props.walkDirection) ?? baseText.value,
+      // ⚠ `!== null`, never truthiness: a share of ZERO is drawn — as no fill — and stated in the tooltip.
+      fillStyle: fillShare === null ? undefined : { backgroundImage: diagonalFillImage(fillShare) },
+      tooltip:
+        `${arrangement.gene_count} of ${size.value} member genes, in ` +
+        `${arrangement.genome_count} genomes` +
+        (arrangement.is_recorded_reverse_complement ? " — displayed reverse-complemented" : "") +
+        (groupCount === null
+          ? ""
+          : `\n${groupShareSentence(groupCount, arrangement.genome_count, groupLabel.value)}`),
+    };
+  }),
 );
+
+/**
+ * ⭐ The group's line under the buttons — the group NAMED, with its denominator: how many of the group's
+ * genomes in the whole catalogue carry this locus at all. ⛔ Zero is said, not hidden: with none of
+ * them here every count is 0, the order falls back to the catalogue's, and the reader must be told why.
+ */
+const groupLine = computed(() => {
+  const anchor = props.groupAnchor;
+  if (anchor === null) return null;
+  const name = groupLabel.value;
+  const total = anchor.catalogue_genome_count;
+  if (anchor.locus_genome_count === 0) {
+    return {
+      isMuted: true,
+      text: `None of ${name}'s ${genomesText(total)} carries this locus — the neighbourhoods are in the catalogue's order.`,
+    };
+  }
+  return {
+    isMuted: false,
+    text:
+      `Ordered for ${name}: ${anchor.locus_genome_count.toLocaleString()} of its ${genomesText(total)} ` +
+      `carry this locus. Each neighbourhood's shading is the share of its genomes that are ${name}.`,
+  };
+});
 
 /**
  * ⚠ Summed over what is DRAWN, not over every arrangement. Every arrangement exists in the
@@ -171,6 +250,7 @@ const anchorLine = computed(() => {
         :class="{ on: option.isDrawn, anchored: option.isAnchored, flip: option.isInverted }"
         :aria-pressed="option.isDrawn"
         :title="option.tooltip"
+        :style="option.fillStyle"
         @click="emit('select', option.index)"
       >
         <div class="arr-top">
@@ -194,6 +274,7 @@ const anchorLine = computed(() => {
 
     <!-- Below the row, in its own grid row, so nothing here can move the buttons. -->
     <div class="arr-notes">
+      <p v-if="groupLine" class="arr-group-line" :class="{ muted: groupLine.isMuted }">{{ groupLine.text }}</p>
       <p v-if="anchorLine" class="arr-anchored" :class="{ muted: anchorLine.isMuted }">
         <template v-if="anchorLine.rest === null">Anchored to <b>{{ anchorLine.who }}</b></template>
         <template v-else><b>{{ anchorLine.who }}</b>{{ anchorLine.rest }}</template>

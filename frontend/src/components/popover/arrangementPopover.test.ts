@@ -4,7 +4,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
-import type { Arrangement, Locus } from "@/api/types";
+import type { Arrangement, GroupAnchor, Locus } from "@/api/types";
 import { SIGNED_OFFSETS, type NeighbourSlot } from "@/lib/slotSpaces";
 import { FORWARD } from "@/lib/walkDirection";
 
@@ -27,6 +27,7 @@ function arrangement(rank: number, geneCount: number, overrides: Partial<Arrange
     gene_count: geneCount,
     genome_count: geneCount,
     is_recorded_reverse_complement: false,
+    group_genome_count: null,
     slots: slotsFrom(NEIGHBOURS),
     ...overrides,
   };
@@ -225,5 +226,68 @@ describe("↺ an inverted row is badged", () => {
     });
     expect(card.findAll(".arr-inv")).toHaveLength(1);
     expect(card.findAll(".alt-desc")[1]!.text()).toBe("inverted · same neighbours");
+  });
+});
+
+/**
+ * ⭐ **The A0 card under a GROUP anchor**: the same order as the buttons (the group's genome count, then
+ * rank), the same base (the group's commonest), and each row's share of the group — and "Show more" still
+ * asks for more, which the store answers in that same order (`arrangementBrowserStore.test.ts`).
+ */
+describe("⭐ under a group anchor the card lists in the GROUP's order", () => {
+  const KP: GroupAnchor = {
+    axis: "species", key: "kp", label: "Klebsiella pneumoniae", catalogue_genome_count: 3_000, locus_genome_count: 2_900,
+  };
+  // The merged set arrives in RANK order, as the store merges it; rank 2 holds the most K. pneumoniae.
+  const MERGED = [
+    arrangement(0, 50, { genome_count: 500, group_genome_count: 100 }),
+    arrangement(1, 30, { genome_count: 300, group_genome_count: 100, slots: slotsFrom(["90", ...NEIGHBOURS.slice(1)]) }),
+    arrangement(2, 10, { genome_count: 412, group_genome_count: 380, slots: slotsFrom(["99", ...NEIGHBOURS.slice(1)]) }),
+  ];
+
+  function groupedCard(props: Partial<InstanceType<typeof ArrangementPopover>["$props"]> = {}) {
+    return mountCard({
+      arrangements: MERGED,
+      total: 40,
+      arrangementsNotShown: 37,
+      groupAnchor: KP,
+      groupName: "K. pneumoniae",
+      ...props,
+    });
+  }
+
+  it("⭐ orders the rows by the group's genome count, ties by rank", () => {
+    const names = groupedCard().findAll(".alt-name").map((name) => name.text().replace(/\s+/g, " "));
+    expect(names.map((name) => name.match(/#\d+/)?.[0])).toEqual(["#3", "#1", "#2"]);
+  });
+
+  it("⛔ reads every row against the GROUP's commonest, and calls that one the group's", () => {
+    const lines = groupedCard().findAll(".alt-desc:not(.alt-group)").map((line) => line.text());
+    expect(lines).toEqual(["commonest in K. pneumoniae", "differs at A-5", "differs at A-5"]);
+  });
+
+  it("states each row's share of the group, over that row's own genomes", () => {
+    const shares = groupedCard().findAll(".alt-group").map((line) => line.text());
+    expect(shares).toEqual([
+      "380 of 412 genomes are K. pneumoniae",
+      "100 of 500 genomes are K. pneumoniae",
+      "100 of 300 genomes are K. pneumoniae",
+    ]);
+  });
+
+  it("⭐ still offers the rest of the list, counted, and asks for it on a click", async () => {
+    const card = groupedCard();
+    const more = card.find(".arr-more");
+    expect(more.text()).toBe("Show more — 37 not listed");
+    await more.trigger("click");
+    expect(card.emitted("loadMore")).toHaveLength(1);
+  });
+
+  it("⛔ with no group: rank order, rank 1 as the base, and no group line at all", () => {
+    const card = mountCard({ arrangements: MERGED.map((a) => ({ ...a, group_genome_count: null })), total: 40 });
+    const names = card.findAll(".alt-name").map((name) => name.text().match(/#\d+/)?.[0]);
+    expect(names).toEqual(["#1", "#2", "#3"]);
+    expect(card.findAll(".alt-group")).toHaveLength(0);
+    expect(card.findAll(".alt-desc")[0]!.text()).toBe("commonest arrangement");
   });
 });

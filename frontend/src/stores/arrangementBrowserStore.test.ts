@@ -8,6 +8,7 @@ import type { Arrangement, LocusDetailResponse, NeighbourSlot } from "@/api/type
 import { SIGNED_OFFSETS } from "@/lib/slotSpaces";
 
 import { mergeArrangementsByRank, useArrangementBrowserStore } from "./arrangementBrowserStore";
+import { useGroupAnchorStore } from "./groupAnchorStore";
 import { useLocusNavigationStore } from "./locusNavigationStore";
 
 const fetchLocus = vi.hoisted(() => vi.fn());
@@ -35,6 +36,7 @@ function arrangement(rank: number, geneCount = 1): Arrangement {
     gene_count: geneCount,
     genome_count: geneCount,
     is_recorded_reverse_complement: false,
+    group_genome_count: null,
     slots: slots(),
   };
 }
@@ -62,6 +64,7 @@ function locusDetail(
     pfam_reference: {},
     neighbour_display_rows: [],
     resolved_neighbour_count: 0,
+    group_anchor: null,
   };
 }
 
@@ -134,7 +137,8 @@ describe("paging", () => {
       success({ arrangements: [arrangement(0), arrangement(1)], offset: 0, total: 84 }),
     );
     await browser.loadMore();
-    expect(fetchArrangementPage).toHaveBeenCalledWith("ecoli", "1", 0, expect.anything());
+    // ⚠ The fifth argument is the group, and `null` here: no group anchored, so no `?group=` on the page.
+    expect(fetchArrangementPage).toHaveBeenCalledWith("ecoli", "1", 0, expect.anything(), null);
   });
 
   it("appends the next page and asks at the new prefix length", async () => {
@@ -151,7 +155,7 @@ describe("paging", () => {
       success({ arrangements: [arrangement(2)], offset: 2, total: 84 }),
     );
     await browser.loadMore();
-    expect(fetchArrangementPage).toHaveBeenLastCalledWith("ecoli", "1", 2, expect.anything());
+    expect(fetchArrangementPage).toHaveBeenLastCalledWith("ecoli", "1", 2, expect.anything(), null);
     expect(browser.rows.map((a) => a.rank)).toEqual([0, 1, 2]);
     expect(browser.arrangementsNotShown).toBe(81);
   });
@@ -270,5 +274,75 @@ describe("⛔ the list belongs to the DRAWN locus", () => {
     expect(browser.lastFailure).toBeNull();
     expect(browser.fetched).toHaveLength(0);
     expect(browser.rows.map((a) => a.rank)).toEqual([0]);
+  });
+});
+
+/**
+ * ⭐ **The paged list under a GROUP anchor** ("Anchor to species:"). Pages are offsets into the GROUP's
+ * order, so every page must be asked with the group of the response it extends, and pages fetched under
+ * one group are worthless under another.
+ */
+describe("⭐ the paged list under a group anchor", () => {
+  const KP = {
+    axis: "species", key: "kp", label: "Klebsiella pneumoniae",
+    catalogue_genome_count: 3_000, locus_genome_count: 2_900,
+  } as const;
+  const KV = { ...KP, key: "kv", label: "Klebsiella variicola" } as const;
+
+  function grouped(label: string, group: typeof KP | typeof KV, total: number): LocusDetailResponse {
+    const listed = [
+      { ...arrangement(4), group_genome_count: 70 },
+      { ...arrangement(0), group_genome_count: 30 },
+    ];
+    return { ...locusDetail(label, listed, total), group_anchor: group };
+  }
+
+  async function drawGrouped(group: typeof KP | typeof KV) {
+    const navigation = useLocusNavigationStore();
+    navigation.setCatalogue(asCatalogueKey("klebsiella-5k"));
+    useGroupAnchorStore().setMenu(
+      { axis: "species", groups: [{ key: "kp", label: KP.label, genome_count: 3_000 }, { key: "kv", label: KV.label, genome_count: 900 }] },
+      "Klebsiella",
+    );
+    useGroupAnchorStore().setGroup(group.key);
+    // ⚠ Let the group watcher run while there is no route yet, so it asks for nothing: the reader
+    // chooses a species on a page already open, never in the instant before the first locus.
+    await nextTick();
+    fetchLocus.mockResolvedValueOnce(success(grouped("1", group, 40)));
+    await navigation.navigateTo("1");
+    await nextTick();
+    return navigation;
+  }
+
+  it("⛔ asks for the next page WITH the drawn response's group", async () => {
+    await drawGrouped(KP);
+    // The locus request itself carried it too — the store sends `group=` with the anchor options.
+    expect(fetchLocus).toHaveBeenLastCalledWith("klebsiella-5k", "1", expect.objectContaining({ groupKey: "kp" }));
+    const browser = useArrangementBrowserStore();
+    fetchArrangementPage.mockResolvedValueOnce(
+      success({ arrangements: [{ ...arrangement(4), group_genome_count: 70 }], offset: 0, total: 40 }),
+    );
+    await browser.loadMore();
+    expect(fetchArrangementPage).toHaveBeenCalledWith("klebsiella-5k", "1", 0, expect.anything(), "kp");
+  });
+
+  it("⛔ throws the fetched pages away when the GROUP changes on the same locus", async () => {
+    // A fetched row OVERWRITES the listed row of the same rank in the merge, so a page kept from KP would
+    // paint KP's counts over KV's response — the same label, a different list.
+    const navigation = await drawGrouped(KP);
+    const browser = useArrangementBrowserStore();
+    fetchArrangementPage.mockResolvedValueOnce(
+      success({ arrangements: [{ ...arrangement(4), group_genome_count: 70 }, { ...arrangement(0), group_genome_count: 30 }], offset: 0, total: 40 }),
+    );
+    await browser.loadMore();
+    expect(browser.fetched).toHaveLength(2);
+
+    fetchLocus.mockResolvedValueOnce(success(grouped("1", KV, 40)));
+    useGroupAnchorStore().setGroup("kv");
+    await nextTick();
+    await vi.waitFor(() => expect(navigation.drawable?.group_anchor?.key).toBe("kv"));
+    await nextTick();
+    expect(browser.fetched).toHaveLength(0);
+    expect(browser.status).toBe("idle");
   });
 });

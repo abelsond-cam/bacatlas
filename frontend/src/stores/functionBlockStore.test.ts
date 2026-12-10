@@ -38,6 +38,7 @@ function locusDetail(label: string): LocusDetailResponse {
     pfam_reference: {},
     neighbour_display_rows: [],
     resolved_neighbour_count: 0,
+    group_anchor: null,
   };
 }
 
