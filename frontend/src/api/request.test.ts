@@ -58,6 +58,23 @@ describe("requestJson names every failure mode rather than collapsing them", () 
     expect(result).toEqual(failure("not_found", "no locus '9999'", 404));
   });
 
+  it("⭐ carries WHAT was missing where the server names it — and only then", async () => {
+    // The unknown-group 404 (`blueprint_species._not_found(..., missing="group")`): the hash probe must tell it
+    // from a locus 404 without parsing the sentence.
+    globalThis.fetch = respondWith(404, {
+      error: "not_found",
+      detail: "no species group 'kp' in the 'klebsiella-5k' catalogue",
+      missing: "group",
+    });
+    const named = await requestJson("thing");
+    expect(named).toStrictEqual(failure("not_found", "no species group 'kp' in the 'klebsiella-5k' catalogue", 404, "group"));
+    expect(!named.ok && named.missing).toBe("group");
+    // ⚠ Absent, not `undefined`, on every other 404.
+    globalThis.fetch = respondWith(404, { error: "not_found", detail: "no locus '9999'" });
+    const plain = await requestJson("thing");
+    expect(Object.keys(plain).sort()).toEqual(["detail", "kind", "ok", "status"]);
+  });
+
   it("a 500 is `server`, which is a different sentence to a reader than a 404", async () => {
     globalThis.fetch = respondWith(500, {});
     const result = await requestJson("thing");

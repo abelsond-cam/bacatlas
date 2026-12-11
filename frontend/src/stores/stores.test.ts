@@ -9,6 +9,7 @@ import { SIGNED_OFFSETS, asDisplaySlot } from "@/lib/slotSpaces";
 import { FORWARD, REVERSED } from "@/lib/walkDirection";
 
 import { useAnchorGenomeStore } from "./anchorGenomeStore";
+import { useGroupAnchorStore } from "./groupAnchorStore";
 import { locusCacheKey, useLocusDetailCacheStore } from "./locusDetailCacheStore";
 import { DIM_AFTER_MS, useLocusNavigationStore } from "./locusNavigationStore";
 import { useSimilarityViewStore } from "./similarityViewStore";
@@ -642,6 +643,61 @@ describe("⛔ a hash is resolved against the SERVER, whole string first", () => 
     // A network failure is reported as itself, on the locus the hash actually names.
     expect(navigation.route).toEqual({ label: "12r", direction: FORWARD });
     expect(navigation.view.status).toBe("failed");
+  });
+
+  describe("⛔ a 404 that names the GROUP is not a 404 on the label", () => {
+    const GROUP_404 = failure("not_found", "no species group 'kp' in the 'klebsiella-5k' catalogue", 404, "group");
+
+    async function grouped() {
+      const navigation = useLocusNavigationStore();
+      navigation.setCatalogue(asCatalogueKey("klebsiella-5k"));
+      const group = useGroupAnchorStore();
+      group.setMenu(
+        { axis: "species", groups: [{ key: "kp", label: "Klebsiella pneumoniae", genome_count: 3 }] },
+        "Klebsiella",
+      );
+      group.setGroup("kp");
+      await nextTick();
+      return { navigation, group };
+    }
+
+    it("drops the group, keeps its menu, and opens the WHOLE label it then finds", async () => {
+      const { navigation, group } = await grouped();
+      fetchLocus.mockResolvedValueOnce(GROUP_404);
+      fetchLocus.mockResolvedValueOnce(success(locusDetail({ locus: { label: "12r" } as never })));
+      expect(await navigation.openHash("#12r")).toBe(true);
+      // ⛔ Not `12`, REVERSED — which is what reading this 404 as "not a locus" walked to.
+      expect(navigation.route).toEqual({ label: "12r", direction: FORWARD });
+      expect(navigation.view.status).toBe("ready");
+      expect(group.groupKey).toBeNull();
+      expect(group.isAvailable).toBe(true);
+      expect(fetchLocus.mock.calls.map((call) => call[1])).toEqual(["12r", "12r"]);
+      expect(fetchLocus.mock.calls[0]![2]).toMatchObject({ groupKey: "kp" });
+      expect(fetchLocus.mock.calls[1]![2]).not.toHaveProperty("groupKey");
+      // And the group watcher did not re-ask on its own: the re-asked probe WAS the re-ask.
+      await nextTick();
+      await Promise.resolve();
+      expect(fetchLocus).toHaveBeenCalledTimes(2);
+    });
+
+    it("and still reads the `r` as a direction when, without the group, the whole string is not a locus", async () => {
+      const { navigation } = await grouped();
+      fetchLocus.mockResolvedValueOnce(GROUP_404);
+      fetchLocus.mockResolvedValueOnce(failure("not_found", "no locus '12r'", 404));
+      fetchLocus.mockResolvedValueOnce(success(locusDetail({ locus: { label: "12" } as never })));
+      expect(await navigation.openHash("#12r")).toBe(true);
+      expect(navigation.route).toEqual({ label: "12", direction: REVERSED });
+      expect(fetchLocus.mock.calls.map((call) => call[1])).toEqual(["12r", "12r", "12"]);
+    });
+
+    it("⚠ a LOCUS 404 under a group is still a locus 404 — the group stays", async () => {
+      const { navigation, group } = await grouped();
+      fetchLocus.mockResolvedValueOnce(failure("not_found", "no locus '12r'", 404));
+      fetchLocus.mockResolvedValueOnce(success(locusDetail({ locus: { label: "12" } as never })));
+      await navigation.openHash("#12r");
+      expect(navigation.route).toEqual({ label: "12", direction: REVERSED });
+      expect(group.groupKey).toBe("kp");
+    });
   });
 
   it("returns false for an empty or malformed hash, so the caller can land somewhere", async () => {

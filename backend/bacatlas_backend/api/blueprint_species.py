@@ -194,9 +194,18 @@ def _session():
     return current_app.extensions["bacatlas_database"].session()
 
 
-def _not_found(message: str):
-    """⚠ A named 404, never an empty 200 — see the module docstring."""
-    return jsonify({"error": "not_found", "detail": message}), 404
+def _not_found(message: str, *, missing: str | None = None):
+    """⚠ A named 404, never an empty 200 — see the module docstring.
+
+    ⭐ ``missing`` says WHAT was not found where a client must act on it rather than print it: `"group"` for a
+    `?group=` the catalogue does not hold. The page probes a hash ending in `r` with the reader's group, and reads a
+    404 on the whole string as *"not a locus, so the `r` is a direction"* — an unknown GROUP is a different answer,
+    and the sentence alone could only be told apart by parsing it. Absent on every other 404.
+    """
+    body = {"error": "not_found", "detail": message}
+    if missing is not None:
+        body["missing"] = missing
+    return jsonify(body), 404
 
 
 @species_blueprint.get("/species")
@@ -618,7 +627,7 @@ def get_locus(species_key: str, locus_label: str):
         try:
             group = _resolve_requested_group(session, pangenome)
         except GroupNotFound as error:
-            return _not_found(str(error))
+            return _not_found(str(error), missing="group")
 
         try:
             detail = load_locus_detail(
@@ -652,7 +661,7 @@ def get_locus_arrangements(species_key: str, locus_label: str):
         try:
             group = _resolve_requested_group(session, pangenome)
         except GroupNotFound as error:
-            return _not_found(str(error))
+            return _not_found(str(error), missing="group")
         offset = max(0, request.args.get("offset", default=0, type=int))
         # ⭐ With a group, the page is cut from GROUP order — the order the locus response lists in — and each row
         # carries its `group_genome_count`. One statement more, for every arrangement's count.

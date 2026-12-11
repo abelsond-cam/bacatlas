@@ -561,6 +561,11 @@ def test_an_unknown_group_is_a_NAMED_404(client, catalogue_key, group, detail):
         assert response.status_code == 404
         assert response.get_json()["error"] == "not_found"
         assert detail in response.get_json()["detail"]
+        # ⭐ Machine-readable, so the page's hash probe can tell "no such group" from "no such locus".
+        assert response.get_json()["missing"] == "group"
+    # ⛔ And ONLY the group's 404 says so: a missing locus under a real group is a locus 404.
+    missing_locus = client.get(f"/api/v1/catalogues/{CATALOGUE}/loci/no-such-locus", query_string={"group": "alpha"})
+    assert missing_locus.status_code == 404 and "missing" not in missing_locus.get_json()
 
 
 @pytest.mark.parametrize("group_key, order", [("alpha", ALPHA_ORDER), (None, BETA_ORDER)])

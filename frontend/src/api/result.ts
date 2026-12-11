@@ -35,6 +35,12 @@ export interface Failure {
   readonly detail: string;
   /** Present when a server answered at all. */
   readonly status?: number;
+  /**
+   * ⭐ WHAT the server said was missing, where it names it for a client to act on rather than print — today
+   * only `"group"`: a `?group=` the catalogue does not hold (`blueprint_species._not_found`). Absent on every
+   * other failure, and on a 404 for a locus, a species or a genome. ⛔ Never parsed out of `detail`.
+   */
+  readonly missing?: string;
 }
 
 export type Result<T> = Success<T> | Failure;
@@ -47,8 +53,16 @@ export function failure(
   kind: Failure["kind"],
   detail: string,
   status?: number,
+  missing?: string,
 ): Failure {
-  return status === undefined ? { ok: false, kind, detail } : { ok: false, kind, detail, status };
+  // ⚠ Each optional key is ABSENT when unknown, never present as `undefined`.
+  return {
+    ok: false,
+    kind,
+    detail,
+    ...(status === undefined ? {} : { status }),
+    ...(missing === undefined ? {} : { missing }),
+  };
 }
 
 /**

@@ -128,7 +128,9 @@ export async function requestJson<T>(
     isRecord(body) && typeof body["detail"] === "string"
       ? body["detail"]
       : `the server answered ${response.status}`;
-  return failure(response.status === 404 ? "not_found" : "server", detail, response.status);
+  // ⭐ And WHICH thing was missing, where the server names it for the client to act on (`"group"`).
+  const missing = isRecord(body) && typeof body["missing"] === "string" ? body["missing"] : undefined;
+  return failure(response.status === 404 ? "not_found" : "server", detail, response.status, missing);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -140,11 +140,24 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
   });
 
   /**
+   * ⚠ Set by `openHash` when the server said its GROUP is unknown and it drops the group to ask again. The
+   * watcher below would otherwise re-navigate to the route still on screen — and that navigation, landing while
+   * the re-asked probe is out, bumps `generation` and makes the probe read as superseded: the reader would stay
+   * on the old locus. One-shot, and set only when the group really changes, so the watcher fires exactly once.
+   */
+  let groupDroppedByOpenHash = false;
+
+  /**
    * ⭐ A GROUP change re-asks for the locus on screen too, and for the stronger reason: `?group=` changes
    * which arrangements are LISTED (the group's commonest, not the catalogue's) and gives each its count.
    * Same mechanism as the genome anchor — one re-navigation to the same route, trail untouched.
    */
   watch(groupKey, (next, previous) => {
+    // ⚠ Consumed FIRST, whatever else holds: `openHash` set it because it re-asks for the hash itself.
+    if (groupDroppedByOpenHash) {
+      groupDroppedByOpenHash = false;
+      return;
+    }
     if (next === previous || route.value === null || catalogueKey.value === null) return;
     void navigateTo(route.value.label, route.value.direction);
   });
@@ -279,7 +292,9 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
    *
    * ⚠ The probe costs a request only for a hash ending in `r`, and its answer is cached, so the
    * navigation that follows is free. A 404 on the whole string is the only thing that licenses
-   * reading the `r` as a direction; a network failure does not, and is reported as itself.
+   * reading the `r` as a direction; a network failure does not, and is reported as itself — and
+   * nor does a 404 that names the reader's GROUP as the thing missing (`missing: "group"`), which
+   * drops the group and asks again.
    *
    * Returns `false` for an empty or malformed hash, so the caller can fall back to the landing locus.
    */
@@ -314,7 +329,14 @@ export const useLocusNavigationStore = defineStore("locusNavigation", () => {
         // ⛔ Superseded: the reader navigated while the probe was out. Change NOTHING.
         if (generation !== started || catalogueKey.value !== addressed) return true;
         if (whole.ok) cache.put(key, whole.value);
-        else if (whole.kind === "not_found") {
+        else if (whole.kind === "not_found" && whole.missing === "group" && groupKey.value !== null) {
+          // ⛔ The 404 is the GROUP's, not the label's: the probe carried `?group=` and the catalogue does not
+          // hold that group (a menu older than the server's). Reading it as "not a locus" would walk to the stem,
+          // REVERSED — a different locus, drawn backwards. Drop the group, keep the menu, and ask again.
+          groupDroppedByOpenHash = true;
+          group.setGroup(null);
+          return openHash(rawHash);
+        } else if (whole.kind === "not_found") {
           knownMissing.add(missingKey);
           return openReversed(stem);
         } else probeFailed = true;
