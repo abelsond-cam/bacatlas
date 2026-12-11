@@ -3946,6 +3946,17 @@ td.fam-sym {
     color: var(--ink-3);
 }
 
+/* ⛔ `.muted` is ALSO the footer-notes class: it caps a paragraph at 72ch and gives it a wider top margin. Under
+   the buttons that cap boxed the group's muted line ("None of K. quasipneumoniae's 12 genomes carries this locus —
+   …") at the LEFT of the notes row, wrapped and off-centre from the buttons it qualifies, on a desktop-width page —
+   and the anchor's own muted line ("… has no gene at this locus — …") the same way. Found by rendering the genus
+   page, 2026-12-11; jsdom computes no layout. A muted note is still a caption of the buttons: the notes row's full
+   width, centred, at the spacing its unmuted self has. */
+.arr-notes .muted {
+    max-width: none;
+    margin: var(--s2) 0 0;
+}
+
 /* Each A0-card row's share of the group, under its difference line. */
 .alt-group {
     color: var(--group);

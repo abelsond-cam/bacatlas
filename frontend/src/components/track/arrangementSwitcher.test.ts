@@ -1,6 +1,9 @@
 /**
  * @vitest-environment jsdom
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
@@ -362,6 +365,32 @@ describe("⭐ a group anchor orders, fills and re-bases the buttons", () => {
     );
     expect(line.classes()).toContain("muted");
     expect(switcher.findAll(".arr-diff").map((d) => d.text())).toEqual(["commonest arrangement", "differs at A-5"]);
+  });
+
+  it("⛔ and a muted line is a CAPTION of the buttons, not a footer note: the notes row's full width, centred", () => {
+    // `.muted` is also the footer-notes class, capped at 72ch. On the rendered genus page (2026-12-11) that cap boxed
+    // this line at the LEFT of the notes row, wrapped and off-centre from the buttons — and the anchor's muted line
+    // with it. jsdom loads no stylesheet, so this pins the RULE that lifts the cap, and that BOTH muted lines this
+    // component writes sit where that rule reaches them.
+    const switcher = mountSwitcher({
+      arrangements: [arrangement(0, 60, { group_genome_count: 0 }), arrangement(1, 30, { group_genome_count: 0 })],
+      total: 4,
+      groupAnchor: { ...KP, locus_genome_count: 0 },
+      groupName: "K. pneumoniae",
+      anchorGenomeName: "SAMEA1",
+      anchorRanks: [],
+      membershipIsComplete: true,
+      projectedCopies: null,
+    });
+    const muted = switcher.findAll(".muted");
+    expect(muted.map((line) => line.classes().find((name) => name !== "muted"))).toEqual([
+      "arr-group-line",
+      "arr-anchored",
+    ]);
+    for (const line of muted) expect(line.element.closest(".arr-notes")).not.toBeNull();
+    // ⚠ From the project root, not `import.meta.url` — under jsdom that is an http URL (`shell.test.ts`).
+    const css = readFileSync(resolve(process.cwd(), "src/styles/app.css"), "utf8");
+    expect(css).toMatch(/\.arr-notes \.muted \{\s*max-width: none;/);
   });
 
   describe("⛔ an anchored genome with nothing here: the line names what the track DRAWS instead", () => {
