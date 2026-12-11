@@ -797,6 +797,14 @@ export function asCatalogueKey(key: string): CatalogueKey {
 }
 
 /**
+ * ⛔ **The taxonomic levels a catalogue can be over — pinned to `pathogen_species`' CHECK constraint**, and
+ * in the order the level picker offers them: broadest first. A bare `string` would let a typo compile
+ * and sort the picker by whatever order the strings happened to arrive in.
+ */
+export const TAXONOMIC_RANKS = ["family", "genus", "species", "subspecies"] as const;
+export type TaxonomicRank = (typeof TAXONOMIC_RANKS)[number];
+
+/**
  * One row of `GET /api/v1/catalogues` — everything the model picker needs.
  *
  * ⚠ A species appears ONCE PER CATALOGUE it holds, so E. coli on nuna4 and nuna5 is two rows.
@@ -806,14 +814,6 @@ export function asCatalogueKey(key: string): CatalogueKey {
  * ⛔ Only catalogues the server OFFERS are listed. One that is loaded but staged is absent from
  * here and still reachable by key, so never gate a load on membership of this list.
  */
-/**
- * ⛔ **The taxonomic levels a catalogue can be over — pinned to `pathogen_species`' CHECK constraint**, and
- * in the order the level picker offers them: broadest first. A bare `string` would let a typo compile
- * and sort the picker by whatever order the strings happened to arrive in.
- */
-export const TAXONOMIC_RANKS = ["family", "genus", "species", "subspecies"] as const;
-export type TaxonomicRank = (typeof TAXONOMIC_RANKS)[number];
-
 export interface CatalogueEntry {
   readonly key: CatalogueKey;
   /**
