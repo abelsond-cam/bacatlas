@@ -202,6 +202,16 @@ const coverage = computed(() => {
 });
 
 /**
+ * ⛔ **What the track draws when the anchored genome gives it nothing to draw, named as what it IS.** With
+ * no group that is the catalogue's commonest. Under a group with genomes here it is the GROUP's commonest
+ * (`trackDisplayStore.defaultArrangementIndex`, from the same `commonestArrangement(…, "group")` as
+ * {@link base}) — and "the most common neighbourhood" then names an arrangement the track is not drawing.
+ */
+const shownInstead = computed(() =>
+  baseIsTheGroups.value ? `the commonest neighbourhood among ${groupLabel.value}` : "the most common neighbourhood",
+);
+
+/**
  * ⭐ The placed genome's own sentence, and it never uses the member's words.
  *
  * Four cases, each a different claim: it is here and its whole neighbourhood is one the 100 already
@@ -212,16 +222,6 @@ const coverage = computed(() => {
  * min(n, m) checkers, so "9 of 10" and "1 of 1" are different evidence and the bare numerator would
  * make a rare locus look like a doubtful placement.
  */
-/**
- * ⛔ **What the track draws when the anchored genome gives it nothing to draw, named as what it IS.** With
- * no group that is the catalogue's commonest. Under a group with genomes here it is the GROUP's commonest
- * (`trackDisplayStore.defaultArrangementIndex`, from the same `commonestArrangement(…, "group")` as
- * {@link base}) — and "the most common neighbourhood" then names an arrangement the track is not drawing.
- */
-const shownInstead = computed(() =>
-  baseIsTheGroups.value ? `the commonest neighbourhood among ${groupLabel.value}` : "the most common neighbourhood",
-);
-
 const placedLine = computed(() => {
   const who = props.anchorGenomeName;
   const copies = props.projectedCopies;
