@@ -1,4 +1,9 @@
-"""The species registry — three rows today, and the vocabulary that stops a load silently halving.
+"""The taxon registry — four rows today, and the vocabulary that stops a load silently halving.
+
+⭐ **A row is a taxon at a RANK** (David, 2026-12-10): `klebsiella` is the GENUS that owns the genus catalogue
+`klebsiella-5k`; `ecoli`, `kp` and `pa` are species. The 13 other species of the genus are NOT here — they are
+created by `--stage genome-groups` from the catalogue's own species table, with no NCBI taxonomy id, because an
+id typed in here from memory is a wrong link with nothing to say so.
 
 ⛔ **THREE VOCABULARIES NAME THE SAME ORGANISM, AND NO TWO OF THEM AGREE.**
 
@@ -25,16 +30,23 @@ SPECIES_KEY_BY_PARQUET_VALUE = {
     "kpneumoniae": "kp",
 }
 
-#: `species_key` → (scientific name, NCBI taxonomy id). The species the browser publishes today.
+#: `species_key` → (scientific name, NCBI taxonomy id, taxonomic rank). The taxa the browser publishes today.
 #: ⚠ `pa` has NO entry in `SPECIES_KEY_BY_PARQUET_VALUE` above, and that is not an omission: the PsA
 #: `_meta` parquets carry no `species` column at all (10 columns, the kp71k schema), so there is no parquet
 #: value to translate. Its loads name the species instead — `ingest_genome_gene_table` takes `species_key`
 #: for exactly that reason, and refuses the `.nseq`-only route without it.
+#: ⚠ `klebsiella` likewise has no parquet value: its genomes are loaded with `--species-key klebsiella` and
+#: re-pointed at their own species by `--stage genome-groups --group-axis species`.
 PUBLISHED_SPECIES = {
-    "ecoli": ("Escherichia coli", 562),
-    "kp": ("Klebsiella pneumoniae", 573),
-    "pa": ("Pseudomonas aeruginosa", 287),
+    "ecoli": ("Escherichia coli", 562, "species"),
+    "kp": ("Klebsiella pneumoniae", 573, "species"),
+    "pa": ("Pseudomonas aeruginosa", 287, "species"),
+    "klebsiella": ("Klebsiella", 570, "genus"),
 }
+
+
+class RegistryDisagrees(ValueError):
+    """A registry key's row holds a different rank from the registry — refused, never repaired in passing."""
 
 
 def species_key_for_parquet_value(value: str) -> str:
@@ -58,18 +70,30 @@ def ingest_pathogen_species(session: Session, species_keys: list[str] | None = N
     touched it here could unpublish a live catalogue as a side effect of loading a new one.
     """
     wanted = species_keys or list(PUBLISHED_SPECIES)
-    existing = {
-        row.species_key: row.pathogen_species_id
+    rows = {
+        row.species_key: row
         for row in session.execute(
             select(PathogenSpecies).where(PathogenSpecies.species_key.in_(wanted))
         ).scalars()
     }
+    # ⛔ A registry row whose RANK disagrees is refused, not quietly re-ranked: the level control files a
+    # catalogue under its taxon's rank, so a genus stored as a species would move a catalogue between levels
+    # with nothing in the load saying so.
+    disagree = [
+        f"{key} is {row.taxonomic_rank!r} in the database and {PUBLISHED_SPECIES[key][2]!r} in the registry"
+        for key, row in sorted(rows.items())
+        if key in PUBLISHED_SPECIES and row.taxonomic_rank != PUBLISHED_SPECIES[key][2]
+    ]
+    if disagree:
+        raise RegistryDisagrees("; ".join(disagree))
+    existing = {key: row.pathogen_species_id for key, row in rows.items()}
     for species_key in wanted:
         if species_key in existing:
             continue
-        scientific_name, taxonomy_id = PUBLISHED_SPECIES[species_key]
+        scientific_name, taxonomy_id, rank = PUBLISHED_SPECIES[species_key]
         row = PathogenSpecies(
-            species_key=species_key, scientific_name=scientific_name, ncbi_taxonomy_id=taxonomy_id
+            species_key=species_key, scientific_name=scientific_name, ncbi_taxonomy_id=taxonomy_id,
+            taxonomic_rank=rank,
         )
         session.add(row)
         session.flush()

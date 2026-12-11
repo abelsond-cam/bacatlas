@@ -38,6 +38,7 @@ from bacatlas_backend.ingest.ingest_genome_gene_table import (
     ingest_one_genome,
     read_genome_inputs,
 )
+from bacatlas_backend.ingest.ingest_genome_groups import GenomeGroupsRefused, load_genome_groups
 from bacatlas_backend.ingest.ingest_genome_names import GenomeNamesRefused, load_genome_names
 from bacatlas_backend.ingest.ingest_locus_catalogue import ingest_locus_catalogue
 from bacatlas_backend.ingest.ingest_pangenome_run import catalogue_key_for, ingest_pangenome_run
@@ -58,6 +59,8 @@ from bacatlas_backend.models.genome import Genome, GenomeContig
 from bacatlas_backend.models.genome_genes import GenomeGenes
 from bacatlas_backend.models.locus import Locus
 from bacatlas_backend.models.pangenome import Pangenome
+from bacatlas_backend.models.pangenome_genome_group import GROUP_AXES
+from bacatlas_backend.models.pathogen_species import PathogenSpecies
 from bacatlas_backend.services.reference_name_service import gene_ontology_fold
 
 #: ⭐ The reason stored on `genome.gene_table_omitted_reason` for every genome named by
@@ -581,7 +584,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--database-url", default=os.environ.get("BACATLAS_DATABASE_URL"))
     parser.add_argument("--stage",
                         choices=("reference", "genomes", "pangenome", "projection", "served-annotations",
-                                 "genome-names", "all"),
+                                 "genome-names", "genome-groups", "all"),
                         default="all",
                         help="`reference` is the public vocabularies, global to every species and "
                              "model; `genomes` is model-INDEPENDENT and a new pangenome must never "
@@ -593,7 +596,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "so both must be loaded first. It takes exactly one of --served-annotations, "
                              "--no-served-annotations or --clear-served-annotations. `genome-names` loads the "
                              "strain and isolate names the anchor box finds genomes by (--genome-names); like "
-                             "`reference` it belongs to no catalogue, and it is not in `all`")
+                             "`reference` it belongs to no catalogue, and it is not in `all`. `genome-groups` loads "
+                             "which group each genome of the catalogue is in on one axis (--group-axis, "
+                             "--genome-groups) for the page's 'Anchor to …:' row; run it after `pangenome`, and "
+                             "it is not in `all`")
     parser.add_argument("--projection-dir", type=Path, default=None,
                         help="where nuna wrote *_placed_windows.tsv (default: the locator's own path)")
     served = parser.add_mutually_exclusive_group()
@@ -612,6 +618,14 @@ def build_parser() -> argparse.ArgumentParser:
                         help="`genome-names`: the TSV(s) of genome names (sample_id, field, name) — nuna's "
                              "BioSample names and any curated synonyms, ALL in one run: the stage replaces the "
                              "whole table with exactly these files' names. \u26d4 No default path")  # fmt: skip
+    parser.add_argument("--group-axis", choices=GROUP_AXES, default=None,
+                        help="`genome-groups`: the axis the file groups by — `species` for a genus catalogue. "
+                             "\u2b50 `species` also makes each group a taxon and points each genome at it")  # fmt: skip
+    parser.add_argument("--genome-groups", type=Path, default=None,
+                        help="`genome-groups`: the TSV (`sample_id`, `group_key`, `group_label`, that header "
+                             "exactly) naming every genome of the catalogue's collection — nuna's "
+                             "`write_genome_groups`. Replaces the catalogue's groups on that axis. "
+                             "\u26d4 No default path")  # fmt: skip
     parser.add_argument("--publish", action="store_true",
                         help="after loading, VERIFY the catalogue and point its species at it. The "
                              "pointer is what the service reads, so this is a separate, explicit "
@@ -686,6 +700,40 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run_genome_groups_stage(session: Session, args, artifacts: CatalogueArtifacts) -> int:
+    """`--stage genome-groups`: 0 loaded, 1 refused (nothing written), 2 misconfigured."""
+    if not args.group_axis or args.genome_groups is None:
+        print("--stage genome-groups needs --group-axis AXIS and --genome-groups FILE", file=sys.stderr)
+        return 2
+    if not args.genome_groups.is_file():
+        print(f"--genome-groups names {args.genome_groups}, which is not a file", file=sys.stderr)
+        return 2
+    pangenome = newest_pangenome(session, artifacts.run_id)
+    if pangenome is None:
+        print(f"no pangenome with run_id {artifacts.run_id} — load it first", file=sys.stderr)
+        return 2
+    # ⚠ A named species must be the catalogue's: groups loaded onto another species' catalogue would point its
+    # genomes at the wrong genus' species with every count still adding up.
+    if args.species_key:
+        owner = session.get(PathogenSpecies, pangenome.pathogen_species_id).species_key
+        if owner != args.species_key:
+            print(
+                f"run {artifacts.run_id} is the {pangenome.catalogue_key!r} catalogue of {owner!r}, not of "
+                f"--species-key {args.species_key!r}",
+                file=sys.stderr,
+            )
+            return 2
+    try:
+        report = load_genome_groups(session, pangenome=pangenome, axis=args.group_axis, path=args.genome_groups)
+    except GenomeGroupsRefused as error:
+        session.rollback()
+        print(f"GENOME GROUPS REFUSED: {error}", file=sys.stderr)
+        return 1
+    session.commit()
+    print(report.render())
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run a load and return a shell exit code: 0 clean, 1 refusals or unreconciled, 2 misconfigured."""
     args = build_parser().parse_args(argv)
@@ -697,6 +745,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.genome_names and args.stage != "genome-names":
         print(f"--genome-names is read only by --stage genome-names, not --stage {args.stage}", file=sys.stderr)
         return 2
+    for flag, value in (("--genome-groups", args.genome_groups), ("--group-axis", args.group_axis)):
+        if value is not None and args.stage != "genome-groups":
+            print(f"{flag} is read only by --stage genome-groups, not --stage {args.stage}", file=sys.stderr)
+            return 2
 
     # ⛔ The reference stage reads no artifacts at all — the vocabularies are global — so it must
     # not be made to name a catalogue, and must not verify one.
@@ -739,7 +791,7 @@ def main(argv: list[str] | None = None) -> int:
         gene_universe_path=args.gene_universe, assignment_path=args.assignment,
         nseq_root=args.nseq_dir, served_annotations_path=args.served_annotations,
     )
-    if args.stage == "served-annotations":
+    if args.stage in ("served-annotations", "genome-groups"):
         # ⭐ It reads one file and the database, never the catalogue's build artifacts — so it asks for
         # none of them, and can run wherever the database and that file are.
         artifacts.verify(roles=frozenset())
@@ -872,6 +924,9 @@ def main(argv: list[str] | None = None) -> int:
             session.commit()
             print(report.render())
             return 0
+        # ⛔ NOT part of `all`, and after `pangenome`: the groups are an addition to a catalogue that exists.
+        if args.stage == "genome-groups":
+            return _run_genome_groups_stage(session, args, artifacts)
         if args.stage in ("pangenome", "all"):
             try:
                 lines = load_pangenome_layer(

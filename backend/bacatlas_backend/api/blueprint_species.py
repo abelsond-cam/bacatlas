@@ -38,6 +38,13 @@ from bacatlas_backend.services.gene_sequence_service import (
     SequenceUnavailable,
     load_gene_sequences,
 )
+from bacatlas_backend.services.genome_group_service import (
+    GroupNotFound,
+    group_fingerprint,
+    group_genome_counts,
+    group_listing_fingerprint,
+    resolve_group,
+)
 from bacatlas_backend.services.genome_listing_service import (
     GenomeSourceGroup,
     clamp_genome_limit,
@@ -129,7 +136,13 @@ CACHE_CONTROL = "public, max-age=86400"
 #:     and `esm_member_similarity_p05`. Enumerated, as 4 and 8 are.
 #: 10 — `names` ADDED to each row of the genome listing (2026-12-02): the strain and isolate names the anchor box now
 #:     matches and shows (David: lab members know MGH78578 and KPNIH1 by name, not by accession).
-RESPONSE_SHAPE_VERSION = 10
+#: 11 — A GENUS CATALOGUE ANCHORS ON ITS SPECIES (David, 2026-12-10). `/species`: each entry ADDS `taxonomic_rank`
+#:     and `parent_key`. `/catalogues`: each `species` ADDS `taxonomic_rank`, each entry ADDS `group_axis`. The shell
+#:     ADDS `group_axis` (`null` | `{axis, groups: [{key, label, genome_count}]}`). The locus response ADDS
+#:     `group_anchor` (`null` | `{axis, key, label, catalogue_genome_count, locus_genome_count}`) and each listed
+#:     arrangement `group_genome_count` (`null` without `?group=`); the arrangement page's rows ADD it too.
+#:     Enumerated, as 4, 8 and 9 are.
+RESPONSE_SHAPE_VERSION = 11
 
 #: Arrangements per page past the display cut.
 ARRANGEMENT_PAGE_LIMIT = 50
@@ -199,6 +212,10 @@ def get_species():
                         "key": species.species_key,
                         "scientific_name": species.scientific_name,
                         "ncbi_taxonomy_id": species.ncbi_taxonomy_id,
+                        # ⭐ `family` | `genus` | `species` | `subspecies` — the page's level control reads it.
+                        "taxonomic_rank": species.taxonomic_rank,
+                        # ⭐ The taxon one rank up, by key (`kp` → `klebsiella`); `null` where none is recorded.
+                        "parent_key": parent_key,
                         # ⚠ A species with nothing published is LISTED, with `null`. Filtering it
                         # out would read as though the species did not exist.
                         "published": pangenome is not None,
@@ -213,7 +230,9 @@ def get_species():
                         # absent field, and nothing read it.
                         "catalogue_key": pangenome.catalogue_key if pangenome else None,
                     }
-                    for species, pangenome in rows
+                    for species, pangenome, parent_key in (
+                        (row.species, row.pangenome, row.parent_key) for row in rows
+                    )
                 ]
             },
             None,
@@ -253,6 +272,9 @@ def get_catalogues():
                         "species": {
                             "key": row.species.species_key,
                             "scientific_name": row.species.scientific_name,
+                            # ⭐ The LEVEL this catalogue is filed under: the level control offers the distinct
+                            # ranks of the catalogues listed here, and the microbe list only that level's.
+                            "taxonomic_rank": row.species.taxonomic_rank,
                         },
                         "cohort": {
                             "key": row.cohort.collection_key,
@@ -266,6 +288,8 @@ def get_catalogues():
                         "gene_count": row.pangenome.gene_count,
                         "locus_count": row.pangenome.locus_count,
                         "run_id": row.pangenome.run_id,
+                        # ⭐ The axis the catalogue's page anchors on (`species` on a genus catalogue), or `null`.
+                        "group_axis": row.pangenome.group_axis,
                     }
                     for row in rows
                 ]
@@ -399,12 +423,34 @@ def get_species_catalogue(species_key: str):
                 "landing_locus": catalogue.landing_locus_label,
                 "example_loci": catalogue.example_locus_labels,
                 "example_locus_rows": catalogue.example_locus_rows,
+                # ⭐ The "Anchor to …:" row's data (David, 2026-12-10): the axis and its groups in display order, or
+                # `null` — and then the page REMOVES the control rather than disabling it. Here because the shell
+                # is the one route allowed to read a catalogue-wide list; the members stay in the database.
+                "group_axis": (
+                    None
+                    if pangenome.group_axis is None
+                    else {
+                        "axis": pangenome.group_axis,
+                        "groups": [
+                            {"key": group.key, "label": group.label, "genome_count": group.genome_count}
+                            for group in catalogue.groups
+                        ],
+                    }
+                ),
             },
             pangenome.pangenome_id,
             # ⚠ NO served fingerprint here, deliberately: the served stage writes nothing this body carries
-            # (since 2026-11-14 it no longer touches `omitted_sections`, which this route serialises), and the
-            # shell's tag is the one the genome listing shares by design (`test_genome_listing_endpoint`). A
+            # (since 2026-11-14 it no longer touches `omitted_sections`, which this route serialises). A
             # served field added to this body must add `data_version=pangenome.served_annotation_fingerprint()`.
+            # ⛔ The GROUPS are a different matter: `--stage genome-groups` rewrites `group_axis` above without
+            # moving the pangenome id, so a grouped catalogue's tag carries their fingerprint. Its shell tag then
+            # differs from its genome listing's — correctly, because the listing carries no group data. An
+            # ungrouped catalogue's shell and listing still share one tag (`test_genome_listing_endpoint`).
+            data_version=(
+                None
+                if pangenome.group_axis is None
+                else group_listing_fingerprint(pangenome.group_axis, catalogue.groups)
+            ),
         )
 
 
@@ -482,6 +528,17 @@ def _resolve_catalogue_genome(session, pangenome, sample_id: str) -> int | None:
     ).scalar_one_or_none()
 
 
+def _resolve_requested_group(session, pangenome):
+    """The group `?group=` names, `None` when none is asked for — or `GroupNotFound`, which the route makes a 404.
+
+    ⚠ An empty `?group=` is no group, as an empty `?anchor=` is no anchor: the control's "all genomes" option.
+    """
+    group_key = request.args.get("group")
+    if not group_key:
+        return None
+    return resolve_group(session, pangenome, group_key)
+
+
 def _resolve_pangenome(session, species_key: str):
     """The catalogue this request addresses — a catalogue key if it is one, else a species' default.
 
@@ -556,6 +613,14 @@ def get_locus(species_key: str, locus_label: str):
                     "of the genomes projected onto this pangenome"
                 )
 
+        # ⭐ The GROUP anchor (`?group=`): independent of the genome anchor above, and both may be given — the
+        # genome decides which arrangement is drawn, the group decides the order and the fill. ⛔ A named 404 for
+        # a catalogue with no axis or a key its axis does not hold, never a silent ungrouped 200.
+        try:
+            group = _resolve_requested_group(session, pangenome)
+        except GroupNotFound as error:
+            return _not_found(str(error))
+
         try:
             detail = load_locus_detail(
                 session,
@@ -563,13 +628,17 @@ def get_locus(species_key: str, locus_label: str):
                 node_label=locus_label,
                 anchor_genome_id=anchor_genome_id,
                 projected_genome_id=projected_genome_id,
+                group=group,
             )
         except LocusNotFound as error:
             return _not_found(str(error))
 
         payload = serialise_locus_detail(detail, reference_names(session))
         payload["resolved_neighbour_count"] = detail.resolved_neighbour_count
-        return _immutable(payload, pangenome.pangenome_id)
+        # ⛔ A grouped body changes when `--stage genome-groups` re-runs, which moves no pangenome id.
+        return _immutable(
+            payload, pangenome.pangenome_id, data_version=group_fingerprint(group) if group is not None else None
+        )
 
 
 @species_blueprint.get("/catalogues/<species_key>/loci/<path:locus_label>/arrangements")
@@ -582,6 +651,10 @@ def get_locus_arrangements(species_key: str, locus_label: str):
         except SpeciesNotPublished as error:
             return _not_found(str(error))
         try:
+            group = _resolve_requested_group(session, pangenome)
+        except GroupNotFound as error:
+            return _not_found(str(error))
+        try:
             detail = load_locus_detail(
                 session,
                 pangenome_id=pangenome.pangenome_id,
@@ -591,19 +664,33 @@ def get_locus_arrangements(species_key: str, locus_label: str):
         except LocusNotFound as error:
             return _not_found(str(error))
         offset = max(0, request.args.get("offset", default=0, type=int))
+        # ⭐ With a group, the page is cut from GROUP order — the order the locus response lists in — and each row
+        # carries its `group_genome_count`. One statement more, for every arrangement's count.
+        counts = (
+            None
+            if group is None
+            else group_genome_counts(
+                session, locus_id=detail.locus.locus_id, member_genome_ids=group.member_genome_ids
+            )
+        )
         page = load_arrangement_page(
-            session, locus_id=detail.locus.locus_id, offset=offset, limit=ARRANGEMENT_PAGE_LIMIT
+            session,
+            locus_id=detail.locus.locus_id,
+            offset=offset,
+            limit=ARRANGEMENT_PAGE_LIMIT,
+            group_genome_counts=counts,
         )
         return _immutable(
             {
                 "arrangements": [
-                    serialise_arrangement(arrangement, detail.neighbour_display_rows)
+                    serialise_arrangement(arrangement, detail.neighbour_display_rows, counts)
                     for arrangement in page
                 ],
                 "offset": offset,
                 "total": detail.locus.total_arrangement_count,
             },
             pangenome.pangenome_id,
+            data_version=group_fingerprint(group) if group is not None else None,
         )
 
 

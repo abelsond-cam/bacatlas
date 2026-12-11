@@ -220,3 +220,109 @@ def test_dominant_plus_other_may_NOT_exceed_the_annotated_genes(session, seeded)
     )  # fmt: skip
     with pytest.raises(IntegrityError, match="pfam_architectures_within_annotated"):
         session.flush()
+
+
+# ── the group axis (David, 2026-12-10) ─────────────────────────────────────────────────────────
+# ⛔ Both directions again: each CHECK accepts the value a genus catalogue writes and refuses the one it exists for.
+@pytest.mark.parametrize("rank", ["family", "genus", "species", "subspecies"])
+def test_a_taxon_ACCEPTS_every_known_rank(session, rank):
+    from bacatlas_backend.models.pathogen_species import PathogenSpecies
+
+    session.add(PathogenSpecies(species_key=f"r{rank}", scientific_name=f"Rank {rank}", taxonomic_rank=rank))
+    session.flush()
+
+
+def test_a_taxon_REJECTS_an_unknown_rank_and_defaults_to_species(session):
+    from bacatlas_backend.models.pathogen_species import PathogenSpecies
+
+    defaulted = PathogenSpecies(species_key="rdefault", scientific_name="Rank default")
+    session.add(defaulted)
+    session.flush()
+    session.expire(defaulted)
+    assert defaulted.taxonomic_rank == "species"
+    session.execute(
+        text("INSERT INTO pathogen_species (species_key, scientific_name) VALUES ('rserver', 'Rank server')")
+    )
+    assert session.execute(
+        text("SELECT taxonomic_rank FROM pathogen_species WHERE species_key = 'rserver'")
+    ).scalar_one() == "species", "the SERVER default is what an existing row was given by the migration"
+    session.add(PathogenSpecies(species_key="rkingdom", scientific_name="Rank kingdom", taxonomic_rank="kingdom"))
+    with pytest.raises(IntegrityError, match="taxonomic_rank_is_known"):
+        session.flush()
+
+
+def test_a_taxon_may_name_ANOTHER_as_its_parent_but_not_itself(session):
+    from bacatlas_backend.models.pathogen_species import PathogenSpecies
+
+    genus = PathogenSpecies(species_key="pgenus", scientific_name="Pgenus", taxonomic_rank="genus")
+    session.add(genus)
+    session.flush()
+    child = PathogenSpecies(species_key="pchild", scientific_name="Pgenus child",
+                            parent_pathogen_species_id=genus.pathogen_species_id)  # fmt: skip
+    session.add(child)
+    session.flush()
+    genus.parent_pathogen_species_id = genus.pathogen_species_id
+    with pytest.raises(IntegrityError, match="parent_is_another_taxon"):
+        session.flush()
+
+
+def test_a_taxon_parent_must_EXIST(session):
+    from bacatlas_backend.models.pathogen_species import PathogenSpecies
+
+    session.add(PathogenSpecies(species_key="porphan", scientific_name="Orphan", parent_pathogen_species_id=32000))
+    with pytest.raises(IntegrityError, match="fk_pathogen_species__parent__pathogen_species"):
+        session.flush()
+
+
+def _group(seeded, **overrides):
+    from bacatlas_backend.models.pangenome_genome_group import PangenomeGenomeGroup
+
+    genome_id = seeded["genome"].genome_id
+    fields = dict(
+        pangenome_id=seeded["pangenome"].pangenome_id, axis="species", group_key="kp",
+        group_label="Klebsiella pneumoniae", genome_count=1, member_genome_ids=[genome_id], display_order=0,
+    )  # fmt: skip
+    fields.update(overrides)
+    return PangenomeGenomeGroup(**fields)
+
+
+def test_a_genome_group_ACCEPTS_a_count_that_is_its_members(session, seeded):
+    session.add(_group(seeded))
+    session.flush()
+
+
+@pytest.mark.parametrize(
+    "overrides, constraint",
+    [
+        ({"genome_count": 2}, "genome_count_is_its_members"),
+        ({"genome_count": 0, "member_genome_ids": []}, "group_is_not_empty"),
+        ({"group_key": ""}, "axis_and_key_not_blank"),
+        ({"axis": ""}, "axis_and_key_not_blank"),
+        ({"group_label": "   "}, "label_not_blank"),
+        ({"display_order": -1}, "display_order_is_not_negative"),
+    ],
+)
+def test_a_genome_group_REJECTS_what_it_exists_to_refuse(session, seeded, overrides, constraint):
+    session.add(_group(seeded, **overrides))
+    with pytest.raises(IntegrityError, match=constraint):
+        session.flush()
+
+
+@pytest.mark.parametrize(
+    "second, constraint",
+    [
+        ({"group_key": "kp", "display_order": 1}, "uq_pangenome_genome_group__pangenome_id_axis_group_key"),
+        ({"group_key": "kv", "display_order": 0}, "uq_pangenome_genome_group__pangenome_id_axis_display_order"),
+    ],
+)
+def test_a_key_and_a_position_are_each_UNIQUE_within_an_axis(session, seeded, second, constraint):
+    session.add(_group(seeded))
+    session.flush()
+    session.add(_group(seeded, group_label="Other", **second))
+    with pytest.raises(IntegrityError, match=constraint):
+        session.flush()
+
+
+def test_the_same_key_on_ANOTHER_axis_is_a_different_group(session, seeded):
+    session.add_all([_group(seeded), _group(seeded, axis="sublineage")])
+    session.flush()

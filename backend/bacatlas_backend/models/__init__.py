@@ -33,6 +33,7 @@ from bacatlas_backend.models.pangenome import (  # noqa: F401
     PangenomeInputEdge,
     PangenomeStep,
 )
+from bacatlas_backend.models.pangenome_genome_group import PangenomeGenomeGroup  # noqa: F401
 from bacatlas_backend.models.pangenome_genome_locus_count import (  # noqa: F401
     PangenomeGenomeLocusCount,
 )
@@ -69,6 +70,7 @@ __all__ = [
     "LocusUnirefFamilyCrosstab",
     "Pangenome",
     "PangenomeEvaluation",
+    "PangenomeGenomeGroup",
     "PangenomeGenomeLocusCount",
     "PangenomeInputEdge",
     "PangenomeStep",

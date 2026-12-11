@@ -117,6 +117,20 @@ PUBLISHED_COHORTS: tuple[Cohort, ...] = (
         catalogue_key="pa-9k",
         genome_count=None,
     ),
+    #: ⭐ The first GENUS cohort (David, 2026-12-10): 14 Klebsiella species in one catalogue, served on the beta
+    #: site beside `pa-9k`. Its taxon is the GENUS row `klebsiella` (rank `genus`), and each genome is re-pointed
+    #: at its own species by `--stage genome-groups --group-axis species`. `set_key` is nuna's universe token
+    #: `genus5k`. The label is the picker's "Klebsiella genus — 5,138 genomes" without its count.
+    #: ⚠ `genome_count=None`, as for `kp-71k` and `pa-9k`: nothing has been ingested. The roster is 5,138 genomes
+    #: by nuna's `[staged."klebsiella-5k"]` — nuna's number, not a database's.
+    Cohort(
+        label="Klebsiella genus",
+        species_key="klebsiella",
+        collection_key="5k",
+        set_key="genus5k",
+        catalogue_key="klebsiella-5k",
+        genome_count=None,
+    ),
 )
 
 

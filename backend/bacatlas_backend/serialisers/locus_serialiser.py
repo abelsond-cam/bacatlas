@@ -89,8 +89,12 @@ def serialise_uniref_family(family) -> dict:
     }
 
 
-def serialise_arrangement(arrangement, neighbours) -> dict:
-    """One whole ±5 neighbourhood — the JOINT view, with each slot resolved or explicitly absent."""
+def serialise_arrangement(arrangement, neighbours, group_genome_counts: dict[int, int] | None = None) -> dict:
+    """One whole ±5 neighbourhood — the JOINT view, with each slot resolved or explicitly absent.
+
+    ``group_genome_counts`` is the anchored group's count per rank, or `None` when no group is anchored — and
+    then `group_genome_count` is `null`, never `0`: *not asked* and *none of the group* are different sentences.
+    """
     slots = []
     for position, offset in enumerate(SIGNED_OFFSETS):
         code = arrangement.neighbour_slot_codes[position]
@@ -123,6 +127,12 @@ def serialise_arrangement(arrangement, neighbours) -> dict:
         # ⚠ INTRINSIC to the arrangement, not display mirroring. The two are different slot spaces,
         # and conflating them puts a count from one position under a gene from another.
         "is_recorded_reverse_complement": arrangement.is_recorded_reverse_complement,
+        # ⭐ How many of the anchored GROUP's genomes carry this arrangement. The page fills the button with
+        # `group_genome_count / genome_count` of its area; the share's denominator is the arrangement's own
+        # genome count, the same field above.
+        "group_genome_count": (
+            None if group_genome_counts is None else group_genome_counts.get(arrangement.rank_within_locus, 0)
+        ),
         "slots": slots,
     }
 
@@ -382,8 +392,10 @@ def serialise_locus_detail(detail: LocusDetail, names: ReferenceNames | None = N
         },
         "uniref50_families": [serialise_uniref_family(family) for family in detail.uniref_families],
         "arrangements": {
+            # ⚠ In GROUP order when a group is anchored (its genome count descending, then rank), else rank order.
             "listed": [
-                serialise_arrangement(arrangement, neighbours) for arrangement in detail.arrangements
+                serialise_arrangement(arrangement, neighbours, detail.group_genome_counts)
+                for arrangement in detail.arrangements
             ],
             # ⛔ Never moved by any display cap, and never conflated with the number listed.
             "total": locus.total_arrangement_count,
@@ -429,6 +441,19 @@ def serialise_locus_detail(detail: LocusDetail, names: ReferenceNames | None = N
                 serialise_projected_placement(placement, detail) for placement in detail.projected_placements
             ],
         },
+        # ⭐ The anchored GROUP (`?group=`), or `null`. Two denominators, because the note line needs both: the
+        # group's genomes in the catalogue, and those of them with a gene at THIS locus.
+        "group_anchor": (
+            None
+            if detail.group_anchor is None
+            else {
+                "axis": detail.group_anchor.axis,
+                "key": detail.group_anchor.key,
+                "label": detail.group_anchor.label,
+                "catalogue_genome_count": detail.group_anchor.catalogue_genome_count,
+                "locus_genome_count": detail.group_anchor.locus_genome_count,
+            }
+        ),
         "offsets": serialise_offset_occupants(detail),
         "intergenic_gaps": [
             serialise_intergenic_gap(gap, labels) for gap in detail.intergenic_gaps

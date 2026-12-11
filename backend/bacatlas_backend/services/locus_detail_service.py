@@ -35,7 +35,14 @@ from bacatlas_backend.models.locus_annotation import LocusAnnotationEntry, Locus
 from bacatlas_backend.models.locus_arrangement import LocusArrangement
 from bacatlas_backend.models.locus_offset_occupant import LocusOffsetOccupant
 from bacatlas_backend.models.locus_similarity import LocusNearestLocus, LocusSimilarity
+from bacatlas_backend.models.pangenome_genome_group import PangenomeGenomeGroup
 from bacatlas_backend.models.reference_vocabulary import PfamFamily
+from bacatlas_backend.services.genome_group_service import (
+    GroupAnchor,
+    group_anchor,
+    group_genome_counts,
+    group_order,
+)
 from bacatlas_backend.services.projected_genome_service import load_placements_at_locus
 
 #: The signed offsets, in display order. ⛔ `0` is absent — it is the focal locus.
@@ -162,6 +169,13 @@ class LocusDetail:
     #: a different relation from being counted in one, and the two must not share a sentence.
     anchor_kind: str | None = None
     projected_placements: list = field(default_factory=list)
+    #: ⭐ The anchored GROUP (`?group=`) and its two denominators, or `None` when no group is anchored.
+    #: ⚠ Independent of the genome anchor above, and both may be set: the genome decides which arrangement is
+    #: DRAWN, the group decides the ORDER and the fill.
+    group_anchor: GroupAnchor | None = None
+    #: `{rank_within_locus: the group's genomes in it}` over EVERY arrangement of the locus — `None` when no group
+    #: is anchored, which the serialiser sends as `null`, never as `0`: *not asked* is not *none of them*.
+    group_genome_counts: dict[int, int] | None = None
 
 
 def pfam_accessions_in(architecture: str | None) -> list[str]:
@@ -227,8 +241,14 @@ def listed_arrangement_condition(
     arrangement_limit: int,
     anchor_genome_id: int | None,
     matched_arrangement_ids: Sequence[int] | None = None,
+    listed_ranks: Sequence[int] | None = None,
 ):
     """Which arrangements a response carries: the commonest few, OR any the anchored genome sits in.
+
+    ⭐ ``listed_ranks`` replaces "the commonest few" when a GROUP is anchored: then the few are the group's
+    commonest (`genome_group_service.group_order`), chosen in Python from every arrangement's group count and
+    named here by rank. The anchored-genome and projected clauses are OR-ed on exactly as before — a reader's own
+    genome is offered whichever group orders the buttons.
 
     ⭐ `member_genome_ids @> ARRAY[?]` is the GIN index doing the work a binary search over a
     ~490k-entry Int32Array did in the browser. ⛔ **The OR is the rule, not an optimisation** — the
@@ -239,7 +259,11 @@ def listed_arrangement_condition(
     is a genome anchored to a neighbourhood the response does not contain. Parity suite T4 drives
     this statement for every one of them.
     """
-    condition = LocusArrangement.rank_within_locus < arrangement_limit
+    condition = (
+        LocusArrangement.rank_within_locus < arrangement_limit
+        if listed_ranks is None
+        else LocusArrangement.rank_within_locus.in_(list(listed_ranks))
+    )
     if anchor_genome_id is not None:
         condition = or_(condition, LocusArrangement.member_genome_ids.contains([anchor_genome_id]))
     # ⭐ The same rule for a PROJECTED genome, and it has to be a different clause: a projected
@@ -258,6 +282,7 @@ def load_listed_arrangements(
     arrangement_limit: int,
     anchor_genome_id: int | None,
     matched_arrangement_ids: Sequence[int] | None = None,
+    listed_ranks: Sequence[int] | None = None,
 ) -> list[LocusArrangement]:
     """The arrangements one locus response carries, in rank order. One statement.
 
@@ -270,7 +295,7 @@ def load_listed_arrangements(
             .where(
                 LocusArrangement.locus_id == locus_id,
                 listed_arrangement_condition(
-                    arrangement_limit, anchor_genome_id, matched_arrangement_ids
+                    arrangement_limit, anchor_genome_id, matched_arrangement_ids, listed_ranks
                 ),
             )
             .order_by(LocusArrangement.rank_within_locus)
@@ -292,12 +317,15 @@ def anchor_arrangement_ranks(arrangements, anchor_genome_id: int) -> list[int]:
 
     ⚠ Ranks are `rank_within_locus`, 0-based — the same integer as the page's index into its
     arrangement list, which it prints as `#rank + 1`.
+
+    ⛔ SORTED, not in the order given: with a group anchored the arrangements arrive in GROUP order, and the
+    page opens on the lowest rank of this list (`anchorRanks`).
     """
-    return [
+    return sorted(
         arrangement.rank_within_locus
         for arrangement in arrangements
         if anchor_genome_id in (arrangement.member_genome_ids or ())
-    ]
+    )
 
 
 def membership_is_complete(locus: Locus) -> bool:
@@ -321,11 +349,17 @@ def load_locus_detail(
     anchor_genome_id: int | None = None,
     projected_genome_id: int | None = None,
     arrangement_limit: int = ARRANGEMENT_PAGE_SIZE,
+    group: PangenomeGenomeGroup | None = None,
 ) -> LocusDetail:
     """The whole locus view. One statement per table, and none of them per neighbour.
 
     ⚠ `anchor_genome_id` and `projected_genome_id` are mutually exclusive — one genome is anchored
     at a time, and the two are different relations to this pangenome. The route refuses both.
+
+    ⭐ ``group`` (the route resolved it from `?group=`) costs ONE more statement here: every arrangement's
+    `(rank, member_genome_ids)`, intersected with the group in Python. The listed arrangements are then the
+    group's commonest `arrangement_limit`, in GROUP order — the group's genome count descending, the global rank
+    ascending — plus any the anchored genome sits in; each keeps its global `rank`.
     """
     locus = _locus_by_label(session, pangenome_id, node_label)
     detail = LocusDetail(locus=locus)
@@ -367,6 +401,17 @@ def load_locus_detail(
         ).scalars()
     )
 
+    # ── the group, when one is anchored: every arrangement's count, then its commonest few ─────
+    listed_ranks: list[int] | None = None
+    if group is not None:
+        detail.group_genome_counts = group_genome_counts(
+            session, locus_id=locus.locus_id, member_genome_ids=group.member_genome_ids
+        )
+        listed_ranks = group_order(detail.group_genome_counts)[:arrangement_limit]
+        # ⚠ From `present_genome_ids`, already on the locus row — no statement. It counts the group's genomes
+        # with a gene here, including those whose gene reached no arrangement.
+        detail.group_anchor = group_anchor(group, locus.present_genome_ids)
+
     # ── the joint view, capped, plus whichever the anchored genome carries ─────────────────────
     detail.arrangements = load_listed_arrangements(
         session,
@@ -374,7 +419,12 @@ def load_locus_detail(
         arrangement_limit=arrangement_limit,
         anchor_genome_id=anchor_genome_id,
         matched_arrangement_ids=matched_arrangement_ids,
+        listed_ranks=listed_ranks,
     )
+    if detail.group_genome_counts is not None:
+        counts = detail.group_genome_counts
+        detail.arrangements.sort(key=lambda arrangement: (-counts.get(arrangement.rank_within_locus, 0),
+                                                          arrangement.rank_within_locus))
     detail.arrangements_listed = len(detail.arrangements)
     detail.is_anchored = anchor_genome_id is not None or projected_genome_id is not None
     detail.anchor_kind = (
@@ -622,9 +672,29 @@ def load_function_block(session: Session, *, locus_id: int) -> dict:
 
 
 def load_arrangement_page(
-    session: Session, *, locus_id: int, offset: int = 0, limit: int = 50
+    session: Session,
+    *,
+    locus_id: int,
+    offset: int = 0,
+    limit: int = 50,
+    group_genome_counts: dict[int, int] | None = None,
 ) -> list[LocusArrangement]:
-    """Arrangements past the display cut — the full scroller, paged. One statement."""
+    """Arrangements past the display cut — the full scroller, paged. One statement.
+
+    ⭐ With ``group_genome_counts`` (a group is anchored) the page is cut from GROUP order — the same order the
+    locus response lists in — and returned in it; without, rank order as always.
+    """
+    if group_genome_counts is not None:
+        ranks = group_order(group_genome_counts)[offset : offset + limit]
+        if not ranks:
+            return []
+        position = {rank: index for index, rank in enumerate(ranks)}
+        rows = session.execute(
+            select(LocusArrangement).where(
+                LocusArrangement.locus_id == locus_id, LocusArrangement.rank_within_locus.in_(ranks)
+            )
+        ).scalars()
+        return sorted(rows, key=lambda arrangement: position[arrangement.rank_within_locus])
     return list(
         session.execute(
             select(LocusArrangement)

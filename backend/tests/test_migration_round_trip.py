@@ -173,6 +173,37 @@ def test_the_audit_fact_constraints_autogenerate_cannot_see_exist_after_upgrade(
     )
 
 
+def test_the_taxon_constraints_autogenerate_cannot_see_exist_after_upgrade(probe_engine):
+    """⛔ Hand-added in `72728f53b29b` (the genus catalogue's taxon ranks): two CHECKs on the EXISTING
+    `pathogen_species`, which Alembic never compares — so a database built from migrations without them would
+    accept a rank the level control cannot order, and a taxon that is its own parent. And the parent FK, named by
+    hand because the convention's name is past Postgres' 63 characters."""
+    _alembic("upgrade", "head")
+    with probe_engine.connect() as connection:
+        constraints = dict(
+            connection.execute(
+                text(
+                    "SELECT c.conname, pg_get_constraintdef(c.oid) FROM pg_constraint c "
+                    "JOIN pg_class t ON t.oid = c.conrelid WHERE t.relname = 'pathogen_species'"
+                )
+            ).all()
+        )
+        default = connection.execute(
+            text(
+                "SELECT column_default FROM information_schema.columns "
+                "WHERE table_name = 'pathogen_species' AND column_name = 'taxonomic_rank'"
+            )
+        ).scalar_one()
+    rank = constraints["ck_pathogen_species__taxonomic_rank_is_known"]
+    for value in ("family", "genus", "species", "subspecies"):
+        assert f"'{value}'" in rank
+    assert "<> pathogen_species_id" in constraints["ck_pathogen_species__parent_is_another_taxon"]
+    assert "REFERENCES pathogen_species(pathogen_species_id)" in (
+        constraints["fk_pathogen_species__parent__pathogen_species"]
+    )
+    assert default is not None and "species" in default
+
+
 def test_the_migration_still_matches_the_models(probe_engine):
     """Autogenerate against the migrated database must find NOTHING to do."""
     _alembic("upgrade", "head")

@@ -56,7 +56,11 @@ from bacatlas_backend.models.pathogen_species import PathogenSpecies
 #: residual lists renamed. Pinned in `test_the_locus_card_carries_the_2026_11_26_FACTS_and_NOT_the_verdict`.
 #: 10 (2026-12-02): each genome-listing row gained `names` — the strain and isolate names the anchor box matches.
 #: Pinned in `test_genome_listing_endpoint` (the row's exact key set).
-EXPECTED_RESPONSE_SHAPE_VERSION = 10
+#: 11 (2026-12-10): a genus catalogue anchors on its species — `/species` rows gained `taxonomic_rank` and
+#: `parent_key`; `/catalogues` rows gained `group_axis` and their `species` `taxonomic_rank`; the shell gained
+#: `group_axis`; the locus response gained `group_anchor` and each arrangement `group_genome_count` (the arrangement
+#: page's rows too). Pinned in the two list shapes below and in `test_the_group_axis_fields_are_served_EVERYWHERE`.
+EXPECTED_RESPONSE_SHAPE_VERSION = 11
 
 #: Key paths whose CHILDREN are data rather than shape — walked to, never walked into.
 #: ⚠ Each is a map whose keys are values: band names, metric names, anchor source groups. Walking
@@ -114,12 +118,16 @@ SPECIES_LIST = {
     "species.key", "species.scientific_name", "species.ncbi_taxonomy_id",
     "species.published", "species.genome_count", "species.gene_count",
     "species.locus_count", "species.catalogue_key",
+    # ⭐ Shape 11: the taxon's rank and the key of the taxon one rank up.
+    "species.taxonomic_rank", "species.parent_key",
 }  # fmt: skip
 
 CATALOGUE_LIST = {
     "catalogues",
     "catalogues.key",
     "catalogues.species", "catalogues.species.key", "catalogues.species.scientific_name",
+    # ⭐ Shape 11: the level the catalogue is filed under, and the axis its page anchors on.
+    "catalogues.species.taxonomic_rank", "catalogues.group_axis",
     # ⭐ The axis. `model: {key,label,step_count,exclusivity_form}` stood here until 2026-10-27.
     "catalogues.cohort", "catalogues.cohort.key", "catalogues.cohort.label",
     "catalogues.cohort.genome_count",
@@ -239,6 +247,23 @@ def test_the_locus_card_carries_the_2026_11_26_FACTS_and_NOT_the_verdict(client)
     residuals = _key_paths(client.get("/api/v1/species/ecoli/audit/residual-loci").get_json())
     assert {"esm_only", "pfam_architecture_not_shared"} <= residuals
     assert not ({"grouped_on_context_alone", "pfam_conflicts"} & residuals)
+
+
+def test_the_group_axis_fields_are_served_EVERYWHERE(client):
+    """⭐ Shape 11 on the shell, a locus and the arrangement page — present (and `null`) without a group.
+
+    ⚠ On an UNGROUPED catalogue the shell's `group_axis` is `null` and is not walked into; the grouped shape is
+    pinned on the schema probe (`test_genome_groups`), where a grouped catalogue always exists.
+    """
+    shell = client.get("/api/v1/species/ecoli").get_json()
+    assert "group_axis" in shell
+    landing = shell["landing_locus"]
+    locus = client.get(f"/api/v1/species/ecoli/loci/{landing}").get_json()
+    paths = _key_paths(locus)
+    assert {"group_anchor", "arrangements.listed.group_genome_count"} <= paths
+    assert locus["group_anchor"] is None
+    page = _key_paths(client.get(f"/api/v1/species/ecoli/loci/{landing}/arrangements").get_json())
+    assert "arrangements.group_genome_count" in page
 
 
 def test_every_element_of_a_list_has_the_SAME_shape(client):

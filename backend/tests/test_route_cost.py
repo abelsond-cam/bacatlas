@@ -60,6 +60,14 @@ GO_FOLD_READS = 2
 #: the reference reads above. ecoli 208, 243 and 102 reach it exactly: 22 cold, 14 warm.
 FUNCTION_TAB_COLD = FUNCTION_TAB_WARM + REFERENCE_NAME_READS + PROPAGATION_READS + GO_FOLD_READS
 
+#: ⭐ What anchoring a GROUP adds to a locus click (`?group=`, David 2026-12-10) — DERIVED, and deliberately two:
+#: * the group row (`pangenome_genome_group` by its unique key) — its label, counts and members;
+#: * every arrangement's `(rank, member_genome_ids)` at the locus, intersected with the group in Python — the
+#:   group's commonest few are chosen from ALL of them, so they cannot be read from the capped listing.
+#: ⛔ Neither is an aggregation: `test_ONLY_the_shell_aggregates_over_the_catalogue` holds for the grouped routes too.
+#: ⚠ The listing statement is unchanged in number — it names the chosen ranks instead of `rank < 8`.
+GROUP_ANCHOR = 2
+
 #: ⚠ A genome PROJECTED onto the ecoli catalogue, if one is loaded. The projection is an optional
 #: addition to a published catalogue, so these two tests skip rather than fail where none exists —
 #: a database without a projection is a valid database.
@@ -123,6 +131,54 @@ def test_a_PROJECTED_locus_click_adds_the_genome_lookup_and_its_placements(appli
     report.assert_at_most(
         LOCUS_VIEW_MINIMUM + SPECIES_RESOLUTION + 2, what="one projected locus click, at the route"
     )
+
+
+@pytest.fixture(scope="module")
+def grouped(application):
+    """A catalogue with a group axis, one of its groups, and its locus with the MOST arrangements — or a skip.
+
+    ⚠ A database without a grouped catalogue is valid (the axis is loaded by its own stage), so this skips and the
+    census names it; `test_genome_groups` holds the same budget on the schema probe, where it always runs.
+    """
+    from sqlalchemy import text
+
+    with application.extensions["bacatlas_database"].engine.connect() as connection:
+        row = connection.execute(
+            text(
+                "SELECT p.catalogue_key, g.group_key, "
+                "  (SELECT l.node_label FROM locus l WHERE l.pangenome_id = p.pangenome_id "
+                "   ORDER BY l.total_arrangement_count DESC, l.node_label LIMIT 1) AS label "
+                "FROM pangenome p JOIN pangenome_genome_group g "
+                "  ON g.pangenome_id = p.pangenome_id AND g.axis = p.group_axis "
+                "ORDER BY p.catalogue_key, g.display_order LIMIT 1"
+            )
+        ).one_or_none()
+    if row is None:
+        pytest.skip("no catalogue here anchors on a group axis; run `ingest --stage genome-groups`")
+    return row
+
+
+def test_a_GROUPED_locus_click_adds_exactly_the_group_and_its_counts(application, grouped):
+    """⚠ Against the SAME locus unanchored, measured first — which also warms the process-cached reference reads, so
+    the two counts differ by the group alone. The absolute bound alone is loose wherever a locus skips a statement
+    (no Pfam to name, no adjacent pair to bridge), and an extra statement then fits inside it unseen."""
+    path = f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}"
+    plain = _measure(application, path)
+    report = _measure(application, path, group=grouped.group_key)
+    report.assert_at_most(plain.statement_count + GROUP_ANCHOR, what="one GROUPED locus click, against ungrouped")
+    report.assert_at_most(
+        LOCUS_VIEW_MINIMUM + SPECIES_RESOLUTION + GROUP_ANCHOR, what="one GROUPED locus click, at the route"
+    )
+    assert _catalogue_aggregations(report) == []
+    assert not [record.summary() for record in report.statements if "unnest" in record.sql.lower()]
+
+
+def test_a_GROUPED_arrangement_page_adds_the_same_two(application, grouped):
+    plain = _measure(application, f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}/arrangements")
+    report = _measure(application, f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}/arrangements",
+                      group=grouped.group_key)  # fmt: skip
+    report.assert_at_most(plain.statement_count + GROUP_ANCHOR, what="one GROUPED arrangement page, at the route")
+    assert _catalogue_aggregations(report) == []
 
 
 def test_the_projected_genome_LIST_is_two_statements(application):

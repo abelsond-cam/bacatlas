@@ -195,6 +195,13 @@ class Pangenome(Base):
     landing_locus_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     example_locus_ids: Mapped[list[int] | None] = mapped_column(ARRAY(BigInteger), nullable=True)
 
+    #: ⭐ **The axis this catalogue's page ANCHORS ON — `species` for the Klebsiella genus catalogue** (David,
+    #: 2026-12-10), later `sublineage` / `st` on a species page and `genus` on a family one. NULL: the page offers
+    #: no group anchor at all. Its groups are `pangenome_genome_group` rows of this axis, written — with this
+    #: column — only by `ingest --stage genome-groups`, and cleared with them by a reload of the catalogue.
+    #: ⚠ One axis per catalogue: the page has one "Anchor to …:" row, and a second axis would be a second row.
+    group_axis: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
     git_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
     built_at: Mapped[str | None] = mapped_column(String(32), nullable=True)
     ingested_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)

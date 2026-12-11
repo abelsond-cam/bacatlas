@@ -23,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from bacatlas_backend.models.enumerations import (
     EvaluationKind,
@@ -38,6 +38,7 @@ from bacatlas_backend.services.audit_residual_service import (
     esm_only_clause,
     pfam_architecture_not_shared_clause,
 )
+from bacatlas_backend.services.genome_group_service import GroupListing, list_groups
 
 #: The audit headline keys the shell serves for the footer — values read verbatim from the audit summary.
 #: ⛔ A whitelist — *"the page quoting a lookalike it derived itself is the failure mode this exists to
@@ -111,21 +112,41 @@ class SpeciesCatalogue:
     #: The example loci as the chips draw them — label, name and the UniRef50 families the chip
     #: quotes (`render_page._examples`). A label alone would have to be resolved per chip.
     example_locus_rows: list = field(default_factory=list)
+    #: ⭐ The groups of the catalogue's anchor axis (`pangenome.group_axis`), in display order — `[]` when it has
+    #: none, which the route serves as `group_axis: null`. Never the members: the shell only names them.
+    groups: list[GroupListing] = field(default_factory=list)
 
 
-def list_published_species(session: Session) -> list[tuple[PathogenSpecies, Pangenome | None]]:
-    """Every species and the pangenome it serves — `published.tsv`, as a query.
+@dataclass(frozen=True)
+class ListedSpecies:
+    """One taxon of `GET /species`: the row, the catalogue it serves by default, and its parent's key.
+
+    ⚠ A dataclass and not a tuple, for `OfferedCatalogue`'s reason: the old `(species, pangenome)` pair
+    destructured at its call site, and a third element added to a tuple is silently ignored by `for a, b in …`.
+    """
+
+    species: PathogenSpecies
+    pangenome: Pangenome | None
+    #: The `species_key` of the taxon one rank up (`kp` → `klebsiella`), or `None` where none is recorded.
+    parent_key: str | None
+
+
+def list_published_species(session: Session) -> list[ListedSpecies]:
+    """Every taxon and the pangenome it serves — `published.tsv`, as a query. ONE statement.
 
     ⚠ A species with no published pangenome is RETURNED with `None`, not filtered out. The picker
     lists the others and says why they are unavailable; a silently short list would read as though
-    the species did not exist.
+    the species did not exist. ⚠ That includes every species a genus catalogue's genomes belong to
+    (`--stage genome-groups`), each with `published: false` and its genus as `parent_key`.
     """
+    parent = aliased(PathogenSpecies)
     rows = session.execute(
-        select(PathogenSpecies, Pangenome)
+        select(PathogenSpecies, Pangenome, parent.species_key)
         .outerjoin(Pangenome, Pangenome.pangenome_id == PathogenSpecies.default_pangenome_id)
+        .outerjoin(parent, parent.pathogen_species_id == PathogenSpecies.parent_pathogen_species_id)
         .order_by(PathogenSpecies.species_key)
     ).all()
-    return [(species, pangenome) for species, pangenome in rows]
+    return [ListedSpecies(species, pangenome, parent_key) for species, pangenome, parent_key in rows]
 
 
 def resolve_published_pangenome(session: Session, species_key: str) -> Pangenome:
@@ -321,6 +342,8 @@ def _load_catalogue_shell(
     catalogue.landing_locus_label = landing.node_label if landing else None
     examples = [rows[locus_id] for locus_id in (pangenome.example_locus_ids or []) if locus_id in rows]
     catalogue.example_locus_labels = [row.node_label for row in examples]
+    # ⭐ The anchor axis's groups — ONE statement, and none at all on a catalogue with no axis.
+    catalogue.groups = list_groups(session, pangenome)
     catalogue.example_locus_rows = [
         {
             "label": row.node_label,

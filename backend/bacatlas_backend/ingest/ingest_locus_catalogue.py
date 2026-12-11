@@ -83,6 +83,7 @@ from bacatlas_backend.models.locus_similarity import (
     PangenomeSimilarityBaseline,
 )
 from bacatlas_backend.models.pangenome import Pangenome
+from bacatlas_backend.models.pangenome_genome_group import PangenomeGenomeGroup
 from bacatlas_backend.models.pangenome_genome_locus_count import PangenomeGenomeLocusCount
 from bacatlas_backend.models.pangenome_propagation_rate import PangenomePropagationRate
 from bacatlas_backend.models.projected_genome import ProjectedGenome
@@ -654,6 +655,18 @@ def _delete_pangenome_layer(session: Session, pangenome_id: int) -> None:
         print(
             f"  ⚠ {projected} projected genome(s) deleted with this catalogue's loci — "
             "re-run `--stage projection` to place them again"
+        )
+    # ⛔ **The genome groups go too, and the axis with them, announced like the projection.** A reload may be over
+    # a different roster, and groups that partition the OLD collection would then count genomes this catalogue no
+    # longer holds — every fill still a plausible share. `--stage genome-groups` writes both again.
+    grouped = session.query(PangenomeGenomeGroup).filter(
+        PangenomeGenomeGroup.pangenome_id == pangenome_id
+    ).delete(synchronize_session=False)
+    session.execute(update(Pangenome).where(Pangenome.pangenome_id == pangenome_id).values(group_axis=None))
+    if grouped:
+        print(
+            f"  ⚠ {grouped} genome group(s) deleted with this catalogue's loci — "
+            "re-run `--stage genome-groups` to load them again"
         )
 
     # `locus` last: annotation entries, the cross-tab, the geometry and this catalogue's own served

@@ -836,3 +836,100 @@ def test_an_unmapped_namespace_index_RAISES_rather_than_inventing_a_name(applica
     assert gene_ontology_namespace_name(None) is None
     with pytest.raises(ValueError, match="index 3"):
         gene_ontology_namespace_name(3)
+
+
+# ── the group anchor on a LOADED catalogue (David, 2026-12-10) ─────────────────────────────────
+@pytest.fixture(scope="module")
+def grouped_locus(application):
+    """Every group of a grouped catalogue, and its locus with the MOST arrangements — or a skip.
+
+    ⚠ The axis is loaded by its own stage, so a database without one is valid; `test_genome_groups` runs the same
+    rules on the schema probe on every machine. This is the same check against real arrangements.
+    """
+    engine = application.extensions["bacatlas_database"].engine
+    with engine.connect() as connection:
+        catalogue = connection.execute(
+            text(
+                "SELECT p.pangenome_id, p.catalogue_key, p.group_axis FROM pangenome p "
+                "WHERE p.group_axis IS NOT NULL ORDER BY p.catalogue_key LIMIT 1"
+            )
+        ).one_or_none()
+        if catalogue is None:
+            pytest.skip("no catalogue here anchors on a group axis; run `ingest --stage genome-groups`")
+        locus = connection.execute(
+            text(
+                "SELECT locus_id, node_label, total_arrangement_count FROM locus WHERE pangenome_id = :p "
+                "ORDER BY total_arrangement_count DESC, node_label LIMIT 1"
+            ),
+            {"p": catalogue.pangenome_id},
+        ).one()
+        groups = connection.execute(
+            text(
+                "SELECT group_key FROM pangenome_genome_group WHERE pangenome_id = :p AND axis = :a "
+                "ORDER BY display_order"
+            ),
+            {"p": catalogue.pangenome_id, "a": catalogue.group_axis},
+        ).scalars().all()
+    return {"catalogue": catalogue, "locus": locus, "groups": groups, "engine": engine}
+
+
+def _independent_group_counts(engine, locus_id, pangenome_id, axis, group_key) -> dict[int, int]:
+    """`{rank: |arrangement ∩ group|}` in SQL over the stored arrays — written from the definition, not the service."""
+    with engine.connect() as connection:
+        return dict(
+            connection.execute(
+                text(
+                    "SELECT a.rank_within_locus, (SELECT count(*) FROM (SELECT unnest(a.member_genome_ids) "
+                    "INTERSECT SELECT unnest(g.member_genome_ids)) AS both_) FROM locus_arrangement a "
+                    "JOIN pangenome_genome_group g ON g.pangenome_id = :p AND g.axis = :a AND g.group_key = :k "
+                    "WHERE a.locus_id = :l"
+                ),
+                {"p": pangenome_id, "a": axis, "k": group_key, "l": locus_id},
+            ).all()
+        )
+
+
+def test_EVERY_group_orders_and_counts_the_widest_locus_as_an_independent_count_says(client, grouped_locus):
+    """⛔ Order = the group's count descending, then rank; every listed count equal to the SQL intersection."""
+    catalogue, locus = grouped_locus["catalogue"], grouped_locus["locus"]
+    assert len(grouped_locus["groups"]) >= 2, "one group cannot show an order differing from rank order"
+    compared = 0
+    for group_key in grouped_locus["groups"]:
+        counts = _independent_group_counts(
+            grouped_locus["engine"], locus.locus_id, catalogue.pangenome_id, catalogue.group_axis, group_key
+        )
+        assert len(counts) == locus.total_arrangement_count, "the oracle did not see every arrangement"
+        expected_order = sorted(counts, key=lambda rank: (-counts[rank], rank))
+        body = client.get(
+            f"/api/v1/catalogues/{catalogue.catalogue_key}/loci/{locus.node_label}", query_string={"group": group_key}
+        ).get_json()
+        listed = body["arrangements"]["listed"]
+        assert [a["rank"] for a in listed] == expected_order[:8]
+        assert all(a["group_genome_count"] == counts[a["rank"]] for a in listed)
+        compared += len(listed)
+        page = client.get(
+            f"/api/v1/catalogues/{catalogue.catalogue_key}/loci/{locus.node_label}/arrangements",
+            query_string={"group": group_key},
+        ).get_json()["arrangements"]
+        assert [a["rank"] for a in page] == expected_order[:50]
+        assert all(a["group_genome_count"] == counts[a["rank"]] for a in page)
+    assert compared == 8 * len(grouped_locus["groups"]), "fewer arrangements were compared than were listed"
+
+
+def test_the_group_anchors_locus_count_is_the_present_genomes_in_the_group(client, grouped_locus):
+    catalogue, locus = grouped_locus["catalogue"], grouped_locus["locus"]
+    group_key = grouped_locus["groups"][0]
+    with grouped_locus["engine"].connect() as connection:
+        expected = connection.execute(
+            text(
+                "SELECT count(*) FROM (SELECT unnest(present_genome_ids) FROM locus WHERE locus_id = :l "
+                "INTERSECT SELECT unnest(member_genome_ids) FROM pangenome_genome_group "
+                "WHERE pangenome_id = :p AND axis = :a AND group_key = :k) AS both_"
+            ),
+            {"l": locus.locus_id, "p": catalogue.pangenome_id, "a": catalogue.group_axis, "k": group_key},
+        ).scalar_one()
+    anchor = client.get(
+        f"/api/v1/catalogues/{catalogue.catalogue_key}/loci/{locus.node_label}", query_string={"group": group_key}
+    ).get_json()["group_anchor"]
+    assert anchor["key"] == group_key and anchor["axis"] == catalogue.group_axis
+    assert anchor["locus_genome_count"] == expected

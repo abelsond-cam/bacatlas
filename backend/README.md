@@ -224,6 +224,31 @@ database (the wrong file or the wrong database). Each name is stored with `name_
 (lower-case, letters and digits only); the listing folds the query the same way, so "mgh 78578" finds
 "ATCC 700721; MGH 78578". A name said twice for one genome is one row; a name that folds to nothing is dropped.
 
+Then, for a catalogue whose page **anchors on a group axis** — the Klebsiella genus catalogue `klebsiella-5k` anchors
+on `species` (David, 2026-12-10) — **which group each genome is in**. nuna's `nuna.tl.locus_browser.write_genome_groups`
+writes one TSV per catalogue with the header `sample_id`, `group_key`, `group_label` EXACTLY (tab-separated) and one
+row per genome of the catalogue's collection. Run it after `--stage pangenome` (it is not part of `all`); it acts on
+the newest generation of `--run-id`, as `served-annotations` does:
+
+```bash
+.venv/bin/python -m bacatlas_backend.ingest --stage genome-groups --set-key genus5k --species-key klebsiella \
+  --model-label genus5k_v050 --run-id <the run id> \
+  --group-axis species --genome-groups /path/to/genus5k_genome_species.tsv
+```
+
+It writes `pangenome_genome_group` (replacing the catalogue's rows on that axis; `member_genome_ids` in `genome_id`
+space, the arrangement arrays' own) and `pangenome.group_axis`. ⭐ On the `species` axis it ALSO makes each group a
+taxon — a `pathogen_species` row, rank `species`, its label as the scientific name, the catalogue's taxon as parent,
+no NCBI id invented; an existing row such as `kp` is reused — and points each genome's `pathogen_species_id` at it.
+⛔ **Refused, every problem named, nothing written:** a header that is not exactly the three columns; an empty key or
+label; a duplicate `sample_id`; one key with two labels; a collection genome the file does not name, or a file genome
+the collection does not hold; and on `species`, a key that cannot be a species key (no hyphen — the API reads a hyphen
+as a catalogue key — at most 32 characters), a key naming the catalogue's own taxon or a taxon at another rank, an
+existing species whose name or parent disagrees, a label that is already ANOTHER key's scientific name, and a genome
+that already names a different species (first-insert-wins is no longer silent). `--genome-groups` or `--group-axis`
+beside any other stage is a misconfiguration (exit 2). ⚠ Reloading the catalogue (`--stage pangenome`) deletes its
+groups and clears its axis, and says so: run this stage again after it.
+
 ## The API
 
 | endpoint | replaces |
@@ -232,6 +257,7 @@ database (the wrong file or the wrong database). Each name is stored with `name_
 | `GET /api/v1/species/{key}` | `meta` (incl. `model_label` and the `cohort`), the census, `meta.landing`/`examples`. ⚠ NOT the nine decoded provenance rows: `model`, `steps` and `provenance_rows` left the wire with the model axis (2026-10-27) |
 | `GET /api/v1/species/{key}/loci/{label}` | ⭐ the hot path — `show(i)` minus the function tab |
 | `GET …/loci/{label}/arrangements` | `focalCard`'s full scroller, paged |
+| `GET …/loci/{label}?group={key}` (and `…/arrangements?group=`) | ⭐ the "Anchor to species:" row (2026-12-10): the group's commonest arrangements first, each with `group_genome_count`, and `group_anchor` with both denominators; a named 404 for a catalogue with no axis or a key it does not hold. Two statements more than an ungrouped click, neither an aggregation |
 | `GET …/loci/{label}/function` | `renderFunction`, on tab open — plus annotation-transfer's `predictions` |
 | `GET /api/v1/species/{key}/search` | `search()` and the 3.0 MB `HAY` |
 | `GET /api/v1/species/{key}/genomes` | `meta.genomes` + `anchorSearch` + `GENOME_N` — the anchor picker |
