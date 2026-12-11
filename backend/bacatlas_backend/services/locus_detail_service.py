@@ -671,6 +671,64 @@ def load_function_block(session: Session, *, locus_id: int) -> dict:
     return grouped
 
 
+@dataclass
+class ArrangementPageView:
+    """One page of the full arrangement list, with every slot of every row resolvable from it.
+
+    ⛔⛔ **The page's OWN neighbours, not the locus view's.** The route used to build this from
+    `load_locus_detail(..., arrangement_limit=0)` — which lists NO arrangement, so the fan-out collected no
+    catalogue ordinal and every named slot of every page row serialised as `locus: null`,
+    `absence_reason: "outside_catalogue"`: a real neighbour reported as one outside the catalogue. Measured
+    2026-12-11 on the probe clone: 0 of 500 slots named, 360 "outside_catalogue", on ecoli-probe100's widest
+    locus. And it paid the whole locus view (annotations, families, occupants, similarities, nearest) for
+    the one row it used.
+    """
+
+    locus: Locus
+    arrangements: list[LocusArrangement]
+    #: Keyed by catalogue ordinal only — a page carries arrangements, and nothing on one is a `locus_id`.
+    neighbour_display_rows: NeighbourDisplayIndex
+    #: The anchored group's count per rank over EVERY arrangement, or `None` with no group.
+    group_genome_counts: dict[int, int] | None
+
+
+def load_arrangement_page_view(
+    session: Session,
+    *,
+    pangenome_id: int,
+    node_label: str,
+    offset: int = 0,
+    limit: int = 50,
+    group: PangenomeGenomeGroup | None = None,
+) -> ArrangementPageView:
+    """The arrangement page route's whole read — THREE statements, or four with a group.
+
+    The locus row; with a group, every arrangement's `(rank, member_genome_ids)` (`group_genome_counts`); the
+    page; then the names of every locus its slots point at, in ONE statement over the page's catalogue
+    ordinals — the same `_neighbour_display_rows` the locus view resolves its listed rows with, so a row
+    reads the same here as it does there. None of them aggregates, and none grows with the page.
+    """
+    locus = _locus_by_label(session, pangenome_id, node_label)
+    counts = (
+        None
+        if group is None
+        else group_genome_counts(session, locus_id=locus.locus_id, member_genome_ids=group.member_genome_ids)
+    )
+    arrangements = load_arrangement_page(
+        session, locus_id=locus.locus_id, offset=offset, limit=limit, group_genome_counts=counts
+    )
+    # ⛔ Catalogue ORDINALS (`code // 2`), never locus ids — the two spaces `NeighbourDisplayIndex` keeps apart.
+    ordinals = {code // 2 for arrangement in arrangements for code in arrangement.neighbour_slot_codes if code >= 0}
+    return ArrangementPageView(
+        locus=locus,
+        arrangements=arrangements,
+        neighbour_display_rows=_neighbour_display_rows(
+            session, pangenome_id=pangenome_id, locus_ids=set(), catalogue_ordinals=ordinals, focal_locus=locus
+        ),
+        group_genome_counts=counts,
+    )
+
+
 def load_arrangement_page(
     session: Session,
     *,

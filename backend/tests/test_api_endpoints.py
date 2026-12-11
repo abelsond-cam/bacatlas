@@ -838,6 +838,46 @@ def test_an_unmapped_namespace_index_RAISES_rather_than_inventing_a_name(applica
         gene_ontology_namespace_name(3)
 
 
+# ── the arrangement page ("Show more") names its slots ─────────────────────────────────────────
+@pytest.mark.parametrize("species_key", ["ecoli", "kp"])
+def test_an_arrangement_PAGE_names_every_slot_the_stored_codes_name(application, client, species_key):
+    """⛔⛔ The page used to borrow the locus view's neighbour names with NO arrangement listed, so it resolved no
+    catalogue ordinal and every named slot of every page row arrived as `locus: null`, `outside_catalogue` —
+    measured on ecoli-probe100's widest locus: 0 of 500 slots named, 360 "outside_catalogue". The oracle is the
+    stored codes resolved in SQL (`code / 2` is a catalogue ordinal of the same pangenome), never the serialiser.
+    """
+    engine = application.extensions["bacatlas_database"].engine
+    with engine.connect() as connection:
+        pangenome_id, locus_id, label = connection.execute(
+            text(
+                "SELECT l.pangenome_id, l.locus_id, l.node_label FROM locus l JOIN pathogen_species s "
+                "  ON s.default_pangenome_id = l.pangenome_id WHERE s.species_key = :s "
+                "ORDER BY l.total_arrangement_count DESC, l.node_label LIMIT 1"
+            ),
+            {"s": species_key},
+        ).one()
+        expected: dict[int, list[str | None]] = {}
+        for rank, node_label in connection.execute(
+            text(
+                "SELECT a.rank_within_locus, l.node_label FROM locus_arrangement a "
+                "CROSS JOIN unnest(a.neighbour_slot_codes) WITH ORDINALITY AS s(code, position) "
+                "LEFT JOIN locus l ON s.code >= 0 AND l.pangenome_id = :p AND l.catalogue_ordinal = s.code / 2 "
+                "WHERE a.locus_id = :l AND a.rank_within_locus < 50 ORDER BY a.rank_within_locus, s.position"
+            ),
+            {"p": pangenome_id, "l": locus_id},
+        ).all():
+            expected.setdefault(rank, []).append(node_label)
+    page = client.get(f"/api/v1/species/{species_key}/loci/{label}/arrangements").get_json()["arrangements"]
+    # ⛔ Coverage first: the whole first page, and a page that names something — or the comparison is vacuous.
+    assert [row["rank"] for row in page] == sorted(expected) and len(page) > 8
+    named = sum(label is not None for labels in expected.values() for label in labels)
+    assert named > 0, "the oracle names no slot on this page: nothing would be compared"
+    assert {row["rank"]: [slot["locus"] for slot in row["slots"]] for row in page} == expected
+    listed = client.get(f"/api/v1/species/{species_key}/loci/{label}").get_json()["arrangements"]["listed"]
+    by_rank = {row["rank"]: row for row in page}
+    assert all(by_rank[row["rank"]] == row for row in listed if row["rank"] in by_rank)
+
+
 # ── the group anchor on a LOADED catalogue (David, 2026-12-10) ─────────────────────────────────
 @pytest.fixture(scope="module")
 def grouped_locus(application):

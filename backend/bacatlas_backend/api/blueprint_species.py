@@ -41,7 +41,6 @@ from bacatlas_backend.services.gene_sequence_service import (
 from bacatlas_backend.services.genome_group_service import (
     GroupNotFound,
     group_fingerprint,
-    group_genome_counts,
     group_listing_fingerprint,
     resolve_group,
 )
@@ -53,7 +52,7 @@ from bacatlas_backend.services.genome_listing_service import (
 )
 from bacatlas_backend.services.locus_detail_service import (
     LocusNotFound,
-    load_arrangement_page,
+    load_arrangement_page_view,
     load_function_block,
     load_locus_detail,
 )
@@ -654,40 +653,30 @@ def get_locus_arrangements(species_key: str, locus_label: str):
             group = _resolve_requested_group(session, pangenome)
         except GroupNotFound as error:
             return _not_found(str(error))
-        try:
-            detail = load_locus_detail(
-                session,
-                pangenome_id=pangenome.pangenome_id,
-                node_label=locus_label,
-                arrangement_limit=0,
-            )
-        except LocusNotFound as error:
-            return _not_found(str(error))
         offset = max(0, request.args.get("offset", default=0, type=int))
         # ⭐ With a group, the page is cut from GROUP order — the order the locus response lists in — and each row
         # carries its `group_genome_count`. One statement more, for every arrangement's count.
-        counts = (
-            None
-            if group is None
-            else group_genome_counts(
-                session, locus_id=detail.locus.locus_id, member_genome_ids=group.member_genome_ids
+        # ⛔ The page resolves ITS OWN rows' neighbours (`load_arrangement_page_view`). It used to borrow the locus
+        # view's with no arrangement listed, so every named slot of every page row read "outside_catalogue".
+        try:
+            page = load_arrangement_page_view(
+                session,
+                pangenome_id=pangenome.pangenome_id,
+                node_label=locus_label,
+                offset=offset,
+                limit=ARRANGEMENT_PAGE_LIMIT,
+                group=group,
             )
-        )
-        page = load_arrangement_page(
-            session,
-            locus_id=detail.locus.locus_id,
-            offset=offset,
-            limit=ARRANGEMENT_PAGE_LIMIT,
-            group_genome_counts=counts,
-        )
+        except LocusNotFound as error:
+            return _not_found(str(error))
         return _immutable(
             {
                 "arrangements": [
-                    serialise_arrangement(arrangement, detail.neighbour_display_rows, counts)
-                    for arrangement in page
+                    serialise_arrangement(arrangement, page.neighbour_display_rows, page.group_genome_counts)
+                    for arrangement in page.arrangements
                 ],
                 "offset": offset,
-                "total": detail.locus.total_arrangement_count,
+                "total": page.locus.total_arrangement_count,
             },
             pangenome.pangenome_id,
             data_version=group_fingerprint(group) if group is not None else None,

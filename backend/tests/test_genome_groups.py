@@ -26,6 +26,11 @@ The arrangements at locus `g1` (`g0..g13` are the 14 genomes; ALPHA = g8..g12, B
 
 g12 is present at `g1` and in NO arrangement (a gene with no recorded neighbourhood), so ALPHA's locus count is 5
 while its arrangement counts sum to 6 — the two denominators the note line needs, kept apart.
+
+⭐ Slots: every arrangement is contig ends (`-1`) except rank 0 — `g2` either side of `g1` — and rank 9, past the
+display cap, with `g2` at −1 and catalogue ordinal 20 (no locus) at +1. Rank 0 is listed both with and without a
+group, so the two listings bridge the same adjacent pair and their statement counts differ by the group alone; rank
+9 is a slot only the arrangement PAGE carries without a group (`SLOT_CODES`).
 """
 
 from __future__ import annotations
@@ -59,6 +64,13 @@ ARRANGEMENTS = [
     list(range(8)), list(range(7)), list(range(6)), list(range(5)), list(range(4)), list(range(3)),
     [0, 1, 8], [0, 1], [9, 10], [8, 11], [11],
 ]  # fmt: skip
+#: `code = 2 · catalogue_ordinal + same_strand`; `g2` is ordinal 1, and ordinal 20 is no locus of this catalogue.
+#: ⛔ Only ranks 0 and 9 name anything — see the module docstring for why those two.
+_CONTIG_ENDS = [-1] * 10
+SLOT_CODES = {
+    0: [-1, -1, -1, -1, 3, 2, -1, -1, -1, -1],
+    9: [-1, -1, -1, -1, 3, 41, -1, -1, -1, -1],
+}
 #: Worked by hand from the table in the module docstring — the oracle the service is held to.
 ALPHA_ORDER = [8, 9, 6, 10, 0, 1, 2, 3, 4, 5, 7]
 BETA_ORDER = list(range(11))
@@ -129,7 +141,7 @@ def catalogue(engine, _seed_ids):
             session.add(LocusArrangement(
                 locus_id=locus.locus_id, pangenome_id=pangenome.pangenome_id, rank_within_locus=rank,
                 member_gene_count=len(members), member_genome_count=len(members),
-                is_recorded_reverse_complement=False, neighbour_slot_codes=[-1] * 10,
+                is_recorded_reverse_complement=False, neighbour_slot_codes=SLOT_CODES.get(rank, _CONTIG_ENDS),
                 member_genome_ids=sorted(ids[index] for index in members),
             ))  # fmt: skip
         session.add(LocusArrangement(
@@ -539,6 +551,56 @@ def test_the_arrangement_PAGE_follows_the_same_order(engine, client, loaded, gro
         assert {a["group_genome_count"] for a in first["arrangements"]} == {None}
 
 
+def _independent_slot_labels(engine, locus_id: int) -> dict[int, list[str | None]]:
+    """`{rank: the ten slots' locus labels}` from the stored codes, in SQL — written from the definition: a code
+    `>= 0` names catalogue ordinal `code / 2` of the SAME pangenome, and anything else names nothing."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text(
+                "SELECT a.rank_within_locus, s.position, l.node_label FROM locus_arrangement a "
+                "CROSS JOIN unnest(a.neighbour_slot_codes) WITH ORDINALITY AS s(code, position) "
+                "LEFT JOIN locus l ON s.code >= 0 AND l.pangenome_id = a.pangenome_id "
+                "  AND l.catalogue_ordinal = s.code / 2 "
+                "WHERE a.locus_id = :locus ORDER BY a.rank_within_locus, s.position"
+            ),
+            {"locus": locus_id},
+        ).all()
+    labels: dict[int, list[str | None]] = {}
+    for rank, _, label in rows:
+        labels.setdefault(rank, []).append(label)
+    return labels
+
+
+@pytest.mark.parametrize("group_key", [None, "alpha"])
+def test_a_PAGE_row_names_its_slots_as_the_stored_codes_say_and_as_its_listed_row_does(
+    engine, client, loaded, group_key
+):
+    """⛔⛔ **"Show more" served every named slot as `outside_catalogue`.** The page borrowed the locus view's
+    neighbour names with NO arrangement listed, so it resolved no ordinal at all: on origin/main rank 9's `g2`
+    here arrived as `locus: null` — a real neighbour reported as one outside the catalogue — and the page's copy
+    of rank 0 contradicted the listed one beside it."""
+    query = {"group": group_key} if group_key else {}
+    page = {
+        row["rank"]: row
+        for row in client.get(f"/api/v1/catalogues/{CATALOGUE}/loci/g1/arrangements", query_string=query)
+        .get_json()["arrangements"]
+    }  # fmt: skip
+    expected = _independent_slot_labels(engine, loaded["locus_id"])
+    # ⛔ Coverage first: every arrangement is on this one page, and two of them name something.
+    assert sorted(page) == sorted(expected) == list(range(len(ARRANGEMENTS)))
+    assert sum(label is not None for labels in expected.values() for label in labels) == 3
+    for rank, row in page.items():
+        assert [slot["locus"] for slot in row["slots"]] == expected[rank], rank
+        for slot, code in zip(row["slots"], SLOT_CODES.get(rank, _CONTIG_ENDS), strict=True):
+            reason = "contig_end" if code < 0 else (None if slot["locus"] is not None else "outside_catalogue")
+            assert slot["absence_reason"] == reason, (rank, slot)
+    assert page[9]["slots"][4] == {"signed_offset": -1, "locus": "g2", "absence_reason": None, "same_strand": True}
+    assert page[9]["slots"][5]["absence_reason"] == "outside_catalogue", "ordinal 20 is no locus: that one IS outside"
+    listed = {row["rank"]: row for row in _locus(client, **query).get_json()["arrangements"]["listed"]}
+    for rank in set(listed) & set(page):
+        assert page[rank] == listed[rank], f"the page's copy of #{rank + 1} disagrees with the listed one"
+
+
 def test_the_SHELL_lists_the_axis_and_its_groups_and_tags_them(client):
     response = client.get(f"/api/v1/catalogues/{CATALOGUE}")
     assert response.get_json()["group_axis"] == {
@@ -573,14 +635,35 @@ def test_the_species_and_catalogue_lists_carry_RANK_and_PARENT(client):
     assert catalogues[CATALOGUE]["group_axis"] == "species"
 
 
+def _measure_warm(application, path, **query):
+    """The route's statements on a WARM process — one throwaway request first.
+
+    ⛔ A cold process pays the EC and KEGG name tables once (`reference_names`). Measured cold-then-warm, the plain
+    click carried those two and the grouped one did not, so `grouped == plain + 2` failed 10 == 12 whenever this
+    test ran first — and in a full run, where something else had warmed the cache, the same comparison would have
+    let two EXTRA grouped statements through as long as the plain one happened to be the cold one.
+    """
+    client = application.test_client()
+    assert client.get(path, query_string=query).status_code == 200
+    with SqlCostOracle(application.extensions["bacatlas_database"].engine) as report:
+        assert client.get(path, query_string=query).status_code == 200
+    return report
+
+
 def test_a_group_costs_the_locus_route_EXACTLY_two_statements_and_no_aggregation(application):
     """The group row, and every arrangement's `(rank, member_genome_ids)` — nothing that grows with the group."""
-    def measure(**query):
-        with SqlCostOracle(application.extensions["bacatlas_database"].engine) as report:
-            _locus(application.test_client(), **query)
-        return report
+    path = f"/api/v1/catalogues/{CATALOGUE}/loci/g1"
+    plain, grouped = _measure_warm(application, path), _measure_warm(application, path, group="alpha")
+    assert grouped.statement_count == plain.statement_count + 2, "\n".join(r.summary() for r in grouped.statements)
+    assert not [r.summary() for r in grouped.statements if "GROUP BY" in r.sql.upper() or "unnest" in r.sql.lower()]
 
-    plain, grouped = measure(), measure(group="alpha")
+
+def test_the_arrangement_PAGE_costs_three_statements_and_a_group_EXACTLY_two_more(application):
+    """⭐ The locus row, the page, and its slots' names — plus the species resolution; a group adds its row and its
+    counts. ⛔ Exact, both: the page used to pay the whole locus view (10 statements here) and still name no slot."""
+    path = f"/api/v1/catalogues/{CATALOGUE}/loci/g1/arrangements"
+    plain, grouped = _measure_warm(application, path), _measure_warm(application, path, group="alpha")
+    assert plain.statement_count == 1 + 3, "\n".join(r.summary() for r in plain.statements)
     assert grouped.statement_count == plain.statement_count + 2, "\n".join(r.summary() for r in grouped.statements)
     assert not [r.summary() for r in grouped.statements if "GROUP BY" in r.sql.upper() or "unnest" in r.sql.lower()]
 

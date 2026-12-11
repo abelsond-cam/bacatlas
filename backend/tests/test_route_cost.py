@@ -68,6 +68,14 @@ FUNCTION_TAB_COLD = FUNCTION_TAB_WARM + REFERENCE_NAME_READS + PROPAGATION_READS
 #: ⚠ The listing statement is unchanged in number — it names the chosen ranks instead of `rank < 8`.
 GROUP_ANCHOR = 2
 
+#: ⭐ The arrangement page ("Show more"), DERIVED: the locus row, the page, and the names of every locus its
+#: slots point at — one statement over the page's catalogue ordinals. Plus the species resolution.
+#: ⛔ It was 11 on ecoli-probe100 (10 on kp, which has one Pfam statement fewer) until 2026-12-11, because the route
+#: built the WHOLE locus view with no arrangement listed to borrow its neighbour names — and with nothing listed the
+#: fan-out resolved no ordinal, so every named slot of every page row read `outside_catalogue`. Fixing that made it
+#: cheaper, not dearer: the annotations, families, occupants and similarities it paid for went unused.
+ARRANGEMENT_PAGE = SPECIES_RESOLUTION + 3
+
 #: ⚠ A genome PROJECTED onto the ecoli catalogue, if one is loaded. The projection is an optional
 #: addition to a published catalogue, so these two tests skip rather than fail where none exists —
 #: a database without a projection is a valid database.
@@ -98,6 +106,17 @@ def _measure(application, path, **query):
     return report
 
 
+def _measure_warm(application, path, **query):
+    """⛔ The route measured on a WARM process: one throwaway request first.
+
+    A cold process pays the EC and KEGG name tables once (`reference_names`, `REFERENCE_NAME_READS`). Measuring the
+    ungrouped click cold and the grouped one warm let a grouped click carry two extra statements unseen — run alone,
+    `test_genome_groups`' equivalent read 10 == 12.
+    """
+    _measure(application, path, **query)
+    return _measure(application, path, **query)
+
+
 def _catalogue_aggregations(report):
     """Statements that aggregate over `locus` — the census's signature."""
     return [
@@ -108,12 +127,13 @@ def _catalogue_aggregations(report):
 
 
 def test_a_locus_CLICK_costs_the_locus_view_plus_one(application):
-    report = _measure(application, "/api/v1/species/ecoli/loci/2811")
+    # ⚠ WARM: as this module's first test it was the cold one, and read 13 against 11 whenever the module ran alone.
+    report = _measure_warm(application, "/api/v1/species/ecoli/loci/2811")
     report.assert_at_most(LOCUS_VIEW_MINIMUM + SPECIES_RESOLUTION, what="one locus click, at the route")
 
 
 def test_an_ANCHORED_locus_click_adds_exactly_the_genome_lookup(application):
-    report = _measure(application, "/api/v1/species/ecoli/loci/2811", anchor="SAMEA103923484")
+    report = _measure_warm(application, "/api/v1/species/ecoli/loci/2811", anchor="SAMEA103923484")
     report.assert_at_most(
         LOCUS_VIEW_MINIMUM + SPECIES_RESOLUTION + 1, what="one anchored locus click, at the route"
     )
@@ -159,13 +179,15 @@ def grouped(application):
 
 
 def test_a_GROUPED_locus_click_adds_exactly_the_group_and_its_counts(application, grouped):
-    """⚠ Against the SAME locus unanchored, measured first — which also warms the process-cached reference reads, so
-    the two counts differ by the group alone. The absolute bound alone is loose wherever a locus skips a statement
-    (no Pfam to name, no adjacent pair to bridge), and an extra statement then fits inside it unseen."""
+    """⚠ Against the SAME locus unanchored, both measured WARM, so the two counts differ by the group alone — and by
+    EXACTLY `GROUP_ANCHOR`: an `at_most` here would let one statement more than the derivation pass. The absolute
+    bound alone is loose wherever a locus skips a statement (no Pfam to name, no adjacent pair to bridge)."""
     path = f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}"
-    plain = _measure(application, path)
-    report = _measure(application, path, group=grouped.group_key)
-    report.assert_at_most(plain.statement_count + GROUP_ANCHOR, what="one GROUPED locus click, against ungrouped")
+    plain = _measure_warm(application, path)
+    report = _measure_warm(application, path, group=grouped.group_key)
+    assert report.statement_count == plain.statement_count + GROUP_ANCHOR, "\n".join(
+        record.summary() for record in report.statements
+    )
     report.assert_at_most(
         LOCUS_VIEW_MINIMUM + SPECIES_RESOLUTION + GROUP_ANCHOR, what="one GROUPED locus click, at the route"
     )
@@ -173,12 +195,29 @@ def test_a_GROUPED_locus_click_adds_exactly_the_group_and_its_counts(application
     assert not [record.summary() for record in report.statements if "unnest" in record.sql.lower()]
 
 
-def test_a_GROUPED_arrangement_page_adds_the_same_two(application, grouped):
-    plain = _measure(application, f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}/arrangements")
-    report = _measure(application, f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}/arrangements",
-                      group=grouped.group_key)  # fmt: skip
-    report.assert_at_most(plain.statement_count + GROUP_ANCHOR, what="one GROUPED arrangement page, at the route")
+def test_an_arrangement_PAGE_is_the_locus_row_the_page_and_its_names(application):
+    """⛔ EXACTLY `ARRANGEMENT_PAGE` on a locus whose page has named slots — so the names statement is really issued.
+
+    A page with no slot pointing at a catalogue locus would skip it and pass `at_most` with one statement to spare.
+    """
+    path = "/api/v1/species/ecoli/loci/2811/arrangements"
+    report = _measure_warm(application, path)
+    body = application.test_client().get(path).get_json()
+    assert any(slot["locus"] is not None for row in body["arrangements"] for slot in row["slots"])
+    assert report.statement_count == ARRANGEMENT_PAGE, "\n".join(record.summary() for record in report.statements)
     assert _catalogue_aggregations(report) == []
+
+
+def test_a_GROUPED_arrangement_page_adds_the_same_two(application, grouped):
+    path = f"/api/v1/catalogues/{grouped.catalogue_key}/loci/{grouped.label}/arrangements"
+    plain = _measure_warm(application, path)
+    report = _measure_warm(application, path, group=grouped.group_key)
+    assert plain.statement_count == ARRANGEMENT_PAGE, "\n".join(record.summary() for record in plain.statements)
+    assert report.statement_count == ARRANGEMENT_PAGE + GROUP_ANCHOR, "\n".join(
+        record.summary() for record in report.statements
+    )
+    assert _catalogue_aggregations(report) == []
+    assert not [record.summary() for record in report.statements if "unnest" in record.sql.lower()]
 
 
 def test_the_projected_genome_LIST_is_two_statements(application):
