@@ -36,7 +36,7 @@ group, so the two listings bridge the same adjacent pair and their statement cou
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from bacatlas_backend.application_factory import create_application
@@ -302,6 +302,33 @@ def test_REFUSES_one_key_with_two_labels(session, loaded, tmp_path):
     rows[0] = (rows[0][0], "beta", "Probegenus BETA")
     path = _tsv(tmp_path / "l.tsv", rows)
     _refused(session, loaded, path, r"'beta' → \['Probegenus BETA', 'Probegenus beta'\]")
+
+
+def test_REFUSES_one_label_on_two_NEW_keys_before_any_write(session, loaded, tmp_path):
+    """⛔ Two keys no taxon row has yet, one label: the species axis would have CREATED two `pathogen_species` rows
+    with one `scientific_name` (nothing makes it unique), each holding part of one organism's genomes.
+
+    ⚠ The genomes are first pointed back at the genus, as the genome stage leaves them, so the file is otherwise
+    loadable: without this refusal it WRITES — no other check here would catch it."""
+    pangenome = session.get(Pangenome, loaded["pangenome_id"])
+    session.execute(
+        update(Genome).where(Genome.sample_id.in_(GENOMES)).values(pathogen_species_id=pangenome.pathogen_species_id)
+    )
+    session.flush()
+    rows = [(sample, "gamma" if key == "alpha" else "delta", "Probegenus gamma") for sample, key, _ in _good_rows()]
+    _refused(
+        session, loaded, _tsv(tmp_path / "twokeys.tsv", rows),
+        r"1 group_label\(s\) are carried by more than one group_key: 'Probegenus gamma' → \['delta', 'gamma'\]",
+    )  # fmt: skip
+    assert session.execute(
+        select(func.count()).select_from(PathogenSpecies).where(PathogenSpecies.scientific_name == "Probegenus gamma")
+    ).scalar_one() == 0
+
+
+def test_REFUSES_one_label_on_two_keys_on_ANY_axis(session, loaded, tmp_path):
+    """The same file on `sublineage` writes no taxon, but would offer two options the control prints identically."""
+    rows = [(sample, "SL-1" if index % 2 else "SL-2", "SL1") for index, sample in enumerate(GENOMES)]
+    _refused(session, loaded, _tsv(tmp_path / "sl2.tsv", rows), r"'SL1' → \['SL-1', 'SL-2'\]", axis="sublineage")
 
 
 def test_REFUSES_an_existing_species_whose_NAME_differs(session, loaded, tmp_path):

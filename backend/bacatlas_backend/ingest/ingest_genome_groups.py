@@ -22,10 +22,10 @@ When the axis is `species` it ALSO makes each group a taxon and points each geno
 
 ⛔ **Refused, with every problem named, and NOTHING written** — the whole file is checked before the first write:
 a header that is not exactly the three columns; a row without three fields; an empty key or label; a duplicate
-sample_id; one key carrying two labels; a collection genome the file does not name; a file genome the collection
-does not hold; and, on the species axis, a key that cannot be a species key, a key naming a taxon at another rank
-or the catalogue's own, an existing row whose name or parent disagrees, a label that is ALREADY another key's
-scientific name (one organism, two rows), and a genome that already names a different species.
+sample_id; one key carrying two labels, or one label carried by two keys; a collection genome the file does not name;
+a file genome the collection does not hold; and, on the species axis, a key that cannot be a species key, a key
+naming a taxon at another rank or the catalogue's own, an existing row whose name or parent disagrees, a label that is
+ALREADY another key's scientific name (one organism, two rows), and a genome that already names a different species.
 """
 
 from __future__ import annotations
@@ -159,6 +159,13 @@ def read_genome_groups(path: Path) -> list[tuple[str, str, str]]:
     for _, key, label in rows:
         labels_by_key[key].add(label)
     two_labels = {key: sorted(labels) for key, labels in sorted(labels_by_key.items()) if len(labels) > 1}
+    # ⛔ The mirror: one LABEL on two keys. On the species axis each new key becomes a `pathogen_species` row named
+    # by its label, and nothing makes `scientific_name` unique — so two new keys spelling one organism made two taxa
+    # with one name, each holding part of its genomes. On any axis it is two options the control prints identically.
+    keys_by_label: dict[str, set[str]] = defaultdict(set)
+    for _, key, label in rows:
+        keys_by_label[label].add(key)
+    two_keys = {label: sorted(keys) for label, keys in sorted(keys_by_label.items()) if len(keys) > 1}
     too_long = sorted(
         {f"key {key!r}" for _, key, _ in rows if len(key) > MAXIMUM_KEY_LENGTH}
         | {f"label {label!r}" for _, _, label in rows if len(label) > MAXIMUM_LABEL_LENGTH}
@@ -169,6 +176,11 @@ def read_genome_groups(path: Path) -> list[tuple[str, str, str]]:
         problems.append(
             f"{len(two_labels):,} group_key(s) carry more than one label: "
             + "; ".join(f"{key!r} → {labels}" for key, labels in list(two_labels.items())[:_EXAMPLES])
+        )
+    if two_keys:
+        problems.append(
+            f"{len(two_keys):,} group_label(s) are carried by more than one group_key: "
+            + "; ".join(f"{label!r} → {keys}" for label, keys in list(two_keys.items())[:_EXAMPLES])
         )
     if too_long:
         problems.append(

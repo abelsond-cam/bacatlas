@@ -241,8 +241,8 @@ space, the arrangement arrays' own) and `pangenome.group_axis`. ⭐ On the `spec
 taxon — a `pathogen_species` row, rank `species`, its label as the scientific name, the catalogue's taxon as parent,
 no NCBI id invented; an existing row such as `kp` is reused — and points each genome's `pathogen_species_id` at it.
 ⛔ **Refused, every problem named, nothing written:** a header that is not exactly the three columns; an empty key or
-label; a duplicate `sample_id`; one key with two labels; a collection genome the file does not name, or a file genome
-the collection does not hold; and on `species`, a key that cannot be a species key (no hyphen — the API reads a hyphen
+label; a duplicate `sample_id`; one key with two labels, or one label on two keys (on `species` that made two taxa with
+one name); a collection genome the file does not name, or a file genome the collection does not hold; and on `species`, a key that cannot be a species key (no hyphen — the API reads a hyphen
 as a catalogue key — at most 32 characters), a key naming the catalogue's own taxon or a taxon at another rank, an
 existing species whose name or parent disagrees, a label that is already ANOTHER key's scientific name, and a genome
 that already names a different species (first-insert-wins is no longer silent). `--genome-groups` or `--group-axis`
