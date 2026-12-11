@@ -680,6 +680,31 @@ describe("⛔ a hash is resolved against the SERVER, whole string first", () => 
       expect(fetchLocus).toHaveBeenCalledTimes(2);
     });
 
+    it("⛔ with a locus ALREADY ON SCREEN, lands on the hash — the group watcher does not re-ask for the old one", async () => {
+      // The case `groupDroppedByOpenHash` exists for. Without it, dropping the group fires the group watcher,
+      // which re-navigates to the locus on screen ("5"); that navigation bumps `generation` while the re-asked
+      // probe is out, the probe reads as superseded, and the reader stays on "5". (`grouped()` alone never
+      // navigates, so `route` is null there and the watcher returns early with or without the flag.)
+      const { navigation, group } = await grouped();
+      fetchLocus.mockResolvedValueOnce(success(locusDetail({ locus: { label: "5" } as never })));
+      expect(await navigation.openHash("#5")).toBe(true);
+      expect(navigation.route).toEqual({ label: "5", direction: FORWARD });
+      fetchLocus.mockClear();
+
+      fetchLocus.mockResolvedValueOnce(GROUP_404);
+      fetchLocus.mockResolvedValueOnce(success(locusDetail({ locus: { label: "12r" } as never })));
+      // Only the regression asks for this: the watcher's re-navigation to "5", now without the group.
+      fetchLocus.mockResolvedValueOnce(success(locusDetail({ locus: { label: "5" } as never })));
+      expect(await navigation.openHash("#12r")).toBe(true);
+      await nextTick();
+      await Promise.resolve();
+      await nextTick();
+      expect(navigation.route).toEqual({ label: "12r", direction: FORWARD });
+      expect(navigation.view.status).toBe("ready");
+      expect(group.groupKey).toBeNull();
+      expect(fetchLocus.mock.calls.map((call) => call[1])).toEqual(["12r", "12r"]);
+    });
+
     it("and still reads the `r` as a direction when, without the group, the whole string is not a locus", async () => {
       const { navigation } = await grouped();
       fetchLocus.mockResolvedValueOnce(GROUP_404);
