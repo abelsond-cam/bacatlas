@@ -25,7 +25,7 @@ import { computed } from "vue";
 import type { Arrangement, GroupAnchor, Locus } from "@/api/types";
 import { arrangementDifference, commonestArrangement, orderByGroup } from "@/lib/arrangementDisplay";
 import { pluralise, sharePercent } from "@/lib/formatting";
-import { genomesText } from "@/lib/groupAnchorDisplay";
+import { groupShareClause } from "@/lib/groupAnchorDisplay";
 import type { WalkDirection } from "@/lib/walkDirection";
 
 const props = withDefaults(defineProps<{
@@ -83,9 +83,10 @@ const rows = computed(() =>
     share: size.value > 0 ? arrangement.gene_count / size.value : 0,
     difference: arrangementDifference(base.value, arrangement, props.walkDirection) ?? baseText.value,
     // ⚠ `!== null`: a row holding none of the group's genomes says "0 of …", it is not left blank.
+    // ⛔ The verb agrees ("1 of 11 genomes is", "0 of 1 genome is") — through the tooltip's own helper.
     groupText:
       isGrouped.value && arrangement.group_genome_count !== null
-        ? `${arrangement.group_genome_count.toLocaleString()} of ${genomesText(arrangement.genome_count)} are ${groupLabel.value}`
+        ? groupShareClause(arrangement.group_genome_count, arrangement.genome_count, groupLabel.value)
         : null,
     isDrawn: arrangement.rank === props.selectedRank,
     isAnchored: props.anchorRanks.includes(arrangement.rank),

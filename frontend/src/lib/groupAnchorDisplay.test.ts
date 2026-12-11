@@ -6,6 +6,7 @@ import {
   groupAxisLegend,
   groupOptionText,
   groupShare,
+  groupShareClause,
   groupShareSentence,
   shortGroupLabel,
 } from "./groupAnchorDisplay";
@@ -72,6 +73,17 @@ describe("the option and tooltip text", () => {
     );
     expect(groupShareSentence(1, 1, "K. africana")).toBe("1 of 1 genome in this neighbourhood is K. africana");
     expect(groupShareSentence(0, 12, "K. africana")).toBe("0 of 12 genomes in this neighbourhood are K. africana");
+  });
+
+  it("⛔ the verb agrees whenever EITHER count is one — `0 of 1 genome are` was on the rendered page", () => {
+    // Found by rendering the genus page (2026-12-11): the tooltip read "0 of 1 genome in this neighbourhood are
+    // K. pneumoniae", and the A0 card "1 of 11 genomes are K. variicola" and "1 of 1 genome are K. variicola".
+    expect(groupShareSentence(0, 1, "K. pneumoniae")).toBe("0 of 1 genome in this neighbourhood is K. pneumoniae");
+    expect(groupShareClause(1, 11, "K. variicola")).toBe("1 of 11 genomes is K. variicola");
+    expect(groupShareClause(1, 1, "K. variicola")).toBe("1 of 1 genome is K. variicola");
+    expect(groupShareClause(0, 1, "K. variicola")).toBe("0 of 1 genome is K. variicola");
+    expect(groupShareClause(0, 7, "K. variicola")).toBe("0 of 7 genomes are K. variicola");
+    expect(groupShareClause(1_234, 5_000, "K. variicola")).toBe("1,234 of 5,000 genomes are K. variicola");
   });
 });
 

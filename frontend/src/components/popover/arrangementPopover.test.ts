@@ -275,6 +275,24 @@ describe("⭐ under a group anchor the card lists in the GROUP's order", () => {
     ]);
   });
 
+  it("⛔ and the verb agrees with a count of one — the rendered card said `1 of 11 genomes are`", () => {
+    // Found by rendering the genus page (2026-12-11): every one-genome row read "0 of 1 genome are …".
+    const shares = groupedCard({
+      arrangements: [
+        arrangement(0, 11, { genome_count: 11, group_genome_count: 1 }),
+        arrangement(1, 1, { genome_count: 1, group_genome_count: 1 }),
+        arrangement(2, 1, { genome_count: 1, group_genome_count: 0 }),
+      ],
+    })
+      .findAll(".alt-group")
+      .map((line) => line.text());
+    expect(shares).toEqual([
+      "1 of 11 genomes is K. pneumoniae",
+      "1 of 1 genome is K. pneumoniae",
+      "0 of 1 genome is K. pneumoniae",
+    ]);
+  });
+
   it("⭐ still offers the rest of the list, counted, and asks for it on a click", async () => {
     const card = groupedCard();
     const more = card.find(".arr-more");

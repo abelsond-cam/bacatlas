@@ -57,6 +57,28 @@ export function groupOptionText(label: string, genomeCount: number, taxonName: s
 }
 
 /**
+ * The verb of "*n* of *m* genome(s) … is/are *group*". ⛔ Singular whenever EITHER count is one: "1 of 11
+ * genomes is", and "0 of 1 genome is" — the noun there is singular. The A0 card printed "1 of 11 genomes
+ * are" and "0 of 1 genome are", and the tooltip "0 of 1 genome … are", until the page was rendered
+ * (2026-12-11).
+ */
+export function groupShareVerb(groupCount: number, genomeCount: number): "is" | "are" {
+  return groupCount === 1 || genomeCount === 1 ? "is" : "are";
+}
+
+/**
+ * An arrangement's share of the group in words: *"380 of 412 genomes are K. pneumoniae"* — the A0 card's
+ * row line. `where` goes between the count and the verb; the button's tooltip names the neighbourhood there.
+ * ⭐ ONE composition for both places, so the card and the button cannot disagree about the grammar.
+ */
+export function groupShareClause(groupCount: number, genomeCount: number, groupName: string, where = ""): string {
+  return (
+    `${groupCount.toLocaleString()} of ${genomesText(genomeCount)}${where} ` +
+    `${groupShareVerb(groupCount, genomeCount)} ${groupName}`
+  );
+}
+
+/**
  * The button's tooltip sentence: *"380 of 412 genomes in this neighbourhood are K. pneumoniae"*.
  *
  * ⛔ The denominator is the ARRANGEMENT's genomes, never the group's: the fill is the share of this
@@ -64,11 +86,7 @@ export function groupOptionText(label: string, genomeCount: number, taxonName: s
  * different fraction from the one drawn beside it.
  */
 export function groupShareSentence(groupCount: number, genomeCount: number, groupName: string): string {
-  const verb = groupCount === 1 ? "is" : "are";
-  return (
-    `${groupCount.toLocaleString()} of ${genomesText(genomeCount)} in this neighbourhood ` +
-    `${verb} ${groupName}`
-  );
+  return groupShareClause(groupCount, genomeCount, groupName, " in this neighbourhood");
 }
 
 /**
