@@ -100,10 +100,43 @@ describe("⛔ merging the fetched prefix with the capped list", () => {
     expect(merged.map((a) => a.rank)).toEqual([0, 1, 2, 3, 36]);
   });
 
-  it("lets a later set win on a rank both carry, so a fetched row replaces a capped one", () => {
+  it("⛔ keeps the FIRST set's row on a rank both carry — a fetched row never replaces a listed one", () => {
     const merged = mergeArrangementsByRank([arrangement(0, 5)], [arrangement(0, 9)]);
     expect(merged).toHaveLength(1);
-    expect(merged[0]!.gene_count).toBe(9);
+    expect(merged[0]!.gene_count).toBe(5);
+  });
+});
+
+describe("⛔⛔ a page row never overwrites the listed row the track was drawn from", () => {
+  /** A page row as the arrangement route served it until 2026-12-11: every named slot unresolved. */
+  function unresolved(rank: number): Arrangement {
+    return {
+      ...arrangement(rank),
+      slots: SIGNED_OFFSETS.map((signed_offset) => ({
+        signed_offset,
+        locus: null,
+        absence_reason: "outside_catalogue" as const,
+        same_strand: true,
+      })),
+    };
+  }
+
+  it("keeps the listed rows' slots when the first page — which starts at offset 0 — carries the same ranks", async () => {
+    await drawLocus("1", CAPPED, 84);
+    const browser = useArrangementBrowserStore();
+    const listedSlots = browser.rows.map((row) => row.slots);
+    fetchArrangementPage.mockResolvedValueOnce(
+      success({ arrangements: Array.from({ length: 10 }, (_u, rank) => unresolved(rank)), offset: 0, total: 84 }),
+    );
+    await browser.loadMore();
+    expect(browser.rows.map((a) => a.rank)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 36]);
+    // ⛔ Rank 1 — the base every difference line is read against — and the other seven listed rows keep the
+    // neighbours they were drawn with; only the rows the page ADDED come from it.
+    for (const [position, rank] of [0, 1, 2, 3, 4, 5, 6, 7].entries()) {
+      expect(browser.rows.find((row) => row.rank === rank)!.slots).toBe(listedSlots[position]);
+    }
+    expect(browser.rows.find((row) => row.rank === 36)!.slots).toBe(listedSlots[8]);
+    expect(browser.rows.find((row) => row.rank === 8)!.slots[0]!.absence_reason).toBe("outside_catalogue");
   });
 });
 
@@ -327,8 +360,8 @@ describe("⭐ the paged list under a group anchor", () => {
   });
 
   it("⛔ throws the fetched pages away when the GROUP changes on the same locus", async () => {
-    // A fetched row OVERWRITES the listed row of the same rank in the merge, so a page kept from KP would
-    // paint KP's counts over KV's response — the same label, a different list.
+    // A page kept from KP would go on showing KP's counts on every row past the listed ones, under KV's
+    // response — the same label, a different list — and the next page would be an offset into KP's order.
     const navigation = await drawGrouped(KP);
     const browser = useArrangementBrowserStore();
     fetchArrangementPage.mockResolvedValueOnce(

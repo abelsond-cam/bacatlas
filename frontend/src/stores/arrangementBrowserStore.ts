@@ -28,18 +28,29 @@ import { useLocusNavigationStore } from "./locusNavigationStore";
 export type ArrangementLoadStatus = "idle" | "pending" | "ready" | "failed";
 
 /**
- * ⛔ Merge two rank-ordered sets, keeping one row per rank.
+ * ⛔ Merge two rank-ordered sets, keeping one row per rank — the FIRST set's row wherever both carry one.
  *
  * The fetched pages are a contiguous prefix by rank; `arrangements.listed` is the top few **plus
  * whichever the anchored genome carries**, which may be rank 60 out of 200. Replacing the list with
  * the prefix would make the reader's own arrangement vanish from the card the moment they asked to
  * see more of it — the exact complaint the display cap's rule exists to answer.
+ *
+ * ⛔⛔ **A page row never replaces a listed one.** Callers pass `listed` first. The rule was the
+ * opposite — a later set won — and the arrangement page then served every named slot as
+ * `outside_catalogue` (it resolved no neighbour of its own until 2026-12-11), so the first page, which
+ * starts at offset 0, overwrote rank 1 itself: the base every difference line is read against lost
+ * its neighbours, and every row's description changed under the reader. The listed row is the one the
+ * track was drawn from; the card must describe that row, not a second copy of it.
  */
 export function mergeArrangementsByRank(
   ...sets: readonly (readonly Arrangement[])[]
 ): readonly Arrangement[] {
   const byRank = new Map<number, Arrangement>();
-  for (const set of sets) for (const arrangement of set) byRank.set(arrangement.rank, arrangement);
+  for (const set of sets) {
+    for (const arrangement of set) {
+      if (!byRank.has(arrangement.rank)) byRank.set(arrangement.rank, arrangement);
+    }
+  }
   return [...byRank.values()].sort((left, right) => left.rank - right.rank);
 }
 
@@ -59,9 +70,9 @@ export const useArrangementBrowserStore = defineStore("arrangementBrowser", () =
    * same locus seen the other way round and must not throw the list away either.
    *
    * ⛔ **And on the drawn GROUP.** Pages are walked in the group's order and carry the group's counts,
-   * so pages fetched under one species are wrong under another — and the merge below lets a fetched row
-   * OVERWRITE the listed one of the same rank, so a stale page would paint the previous species' counts
-   * over the new response's. Keyed on the response's own `group_anchor`, so the reset lands with it.
+   * so pages fetched under one species are wrong under another: every fetched row past the listed ones
+   * would go on showing the previous species' counts, and the next page would be asked at an offset into
+   * the previous species' order. Keyed on the response's own `group_anchor`, so the reset lands with it.
    */
   watch(
     () => {
