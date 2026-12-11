@@ -22,6 +22,14 @@ ordinary locus for a discriminating case fails loudly rather than quietly testin
   loaded (`ingest --stage served-annotations`).
 - sequences: a MINUS-strand gene well inside its contig (where the flank orientation can be wrong and
   still look plausible), and a genome with NO gene at that locus (an answer, not a failure).
+- `arrangement_page` — the first page of the arrangement list ("Show more") for the `over_cap` locus, so the
+  rows past the cap, and their SLOTS, are real bytes too (until 2026-12-11 every named slot on a page row
+  read `outside_catalogue`, and nothing recorded a page to show it).
+- `grouped` — where the catalogue anchors on a group axis (shape 11, `?group=`): the `over_cap` locus and its
+  first page under the first group, in display order, whose listing DIFFERS from the ungrouped one — so
+  `group_anchor`, `group_genome_count` and the group order are recorded from the backend rather than written
+  by hand. `null` on a catalogue with no axis. ⚠ A catalogue whose every group lists in rank order cannot
+  build it, and the script says so rather than recording a case that exercises nothing.
 """
 
 from __future__ import annotations
@@ -229,11 +237,40 @@ def record_species(client, session: Session, species_key: str) -> dict:
     for name, (sample, label) in choose_sequences(session, pangenome_id).items():
         response = get(f"/api/v1/species/{species_key}/genomes/{sample}/loci/{label}/sequence").get_json()
         out["sequences"][name] = {"sample_id": sample, "locus_label": label, "response": response}
+    # ⭐ The page past the cap, for the locus with the most arrangements — its rows' slots are real bytes too.
+    over_cap = out["loci"]["over_cap"]
+    out["arrangement_page"] = {
+        "label": over_cap["label"],
+        "response": get(f"/api/v1/species/{species_key}/loci/{over_cap['label']}/arrangements").get_json(),
+    }
+    out["grouped"] = record_grouped(get, species_key, out["species"], over_cap)
     out["residuals"] = get(f"/api/v1/species/{species_key}/audit/residual-loci").get_json()
     # The anchor picker's list, cut short on purpose so the `truncated` path is recorded too.
     out["genomes"] = get(f"/api/v1/species/{species_key}/genomes", limit=5).get_json()
     out["search"] = {"ligase": get(f"/api/v1/species/{species_key}/search", q="ligase", limit=40).get_json()}
     return out
+
+
+def record_grouped(get, species_key: str, shell: dict, over_cap: dict) -> dict | None:
+    """The `over_cap` locus and its first page under one group of the catalogue's axis — or `None` without one.
+
+    ⭐ The group is the first, in display order, whose listing differs from the ungrouped one: a group whose order
+    IS the catalogue's would record a grouped response that exercises nothing a reader can see.
+    """
+    axis = shell.get("group_axis")
+    if axis is None:
+        return None
+    label = over_cap["label"]
+    plain = [row["rank"] for row in over_cap["response"]["arrangements"]["listed"]]
+    for group in axis["groups"]:
+        response = get(f"/api/v1/species/{species_key}/loci/{label}", group=group["key"]).get_json()
+        if [row["rank"] for row in response["arrangements"]["listed"]] != plain:
+            page = get(f"/api/v1/species/{species_key}/loci/{label}/arrangements", group=group["key"]).get_json()
+            return {"group_key": group["key"], "label": label, "response": response, "arrangement_page": page}
+    raise SystemExit(
+        f"no {axis['axis']} group of {species_key!r} lists locus {label} in an order other than the catalogue's — "
+        "the `grouped` case cannot be built"
+    )
 
 
 def main() -> None:
@@ -253,6 +290,12 @@ def main() -> None:
                     f"  {name:14s} locus {entry['label']:>6s} listed={len(arrangements['listed'])} "
                     f"total={arrangements['total']} past_cap={arrangements['members_in_arrangements_not_listed']} "
                     f"no_window={arrangements['members_without_a_neighbourhood']}"
+                )
+            grouped = recorded["grouped"]
+            if grouped is not None:
+                print(
+                    f"  grouped        locus {grouped['label']:>6s} group={grouped['group_key']} listed ranks "
+                    f"{[row['rank'] for row in grouped['response']['arrangements']['listed']]}"
                 )
             for name, entry in recorded["sequences"].items():
                 print(f"  sequence {name:14s} {entry['sample_id']} @ {entry['locus_label']} -> "

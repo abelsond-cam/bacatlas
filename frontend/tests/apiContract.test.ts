@@ -18,6 +18,11 @@
  * - `no_window` — the most members with no recorded neighbourhood at all.
  * - `function_rich` — EC and KEGG and all three GO namespaces.
  * - `predicted_function` — several annotation-transfer v0.1 predictions, one from another catalogue.
+ * - `arrangement_page` — the first page of `over_cap`'s full list ("Show more"), slots and all.
+ * - `grouped` (shape 11) — `over_cap` and its page under one group of the catalogue's axis (`?group=`), so
+ *   `group_anchor`, `group_genome_count` and the shell's `group_axis` are checked against real bytes. ⚠ On the
+ *   database these were recorded from (`bacatlas_ingest_genus`, 2026-12-11) kp-probe100's axis is a SYNTHETIC
+ *   two-group `sublineage` axis loaded for this purpose — a real shape over invented groups; ecoli has none.
  *
  * ⚠ Regenerate with `backend/scripts/dump_api_locus_fixture.py` whenever the serialiser changes. A
  * fixture that silently goes stale is worse than none, so the shape checks below are exhaustive
@@ -40,6 +45,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
   AnnotationEntry,
+  ArrangementPageResponse,
   AuditResidualsResponse,
   GenomeListResponse,
   SearchResponse,
@@ -119,6 +125,18 @@ interface Recorded {
   readonly search: { readonly ligase: SearchResponse };
   /** The anchor picker's list, cut at 5 so the `truncated` path is real bytes too. */
   readonly genomes: GenomeListResponse;
+  /** ⭐ The first page of `over_cap`'s full arrangement list — what "Show more" merges into the card. */
+  readonly arrangement_page: { readonly label: string; readonly response: ArrangementPageResponse };
+  /**
+   * ⭐ `over_cap` and its first page under one group (`?group=`), chosen because its listing differs from the
+   * ungrouped one — or `null` where the catalogue anchors on no axis.
+   */
+  readonly grouped: {
+    readonly group_key: string;
+    readonly label: string;
+    readonly response: LocusDetailResponse;
+    readonly arrangement_page: ArrangementPageResponse;
+  } | null;
 }
 
 // ⭐ `function_rich` carries EC *and* KEGG *and* all three GO namespaces — the parts a typical
@@ -126,6 +144,15 @@ interface Recorded {
 const CASES = ["ordinary", "over_cap", "no_window", "function_rich", "predicted_function"] as const;
 
 beforeEach(() => setActivePinia(createPinia()));
+
+describe("⛔ the grouped shape is checked against SOME real bytes", () => {
+  it("at least one catalogue's fixture records a grouped response — or every grouped check above is vacuous", () => {
+    const grouped = SPECIES_KEYS.filter(
+      (key) => (JSON.parse(readFileSync(fixturePath(key), "utf8")) as Recorded).grouped !== null,
+    );
+    expect(grouped.length).toBeGreaterThan(0);
+  });
+});
 
 describe.each(SPECIES_KEYS)("%s", (speciesKey) => {
   const FIXTURE = fixturePath(speciesKey);
@@ -167,6 +194,8 @@ describe.each(SPECIES_KEYS)("%s", (speciesKey) => {
           "anchor",
           "annotations",
           "arrangements",
+          // ⭐ Shape 11: `null` on every ungrouped response, which every case here is.
+          "group_anchor",
           "intergenic_gaps",
           "locus",
           "neighbour_display_rows",
@@ -268,6 +297,158 @@ describe.each(SPECIES_KEYS)("%s", (speciesKey) => {
       // ⚠ Vue reports a missing required prop or a bad type as a console warning, not a throw, so a
       // shape mismatch between the hand-written types and the real response would otherwise render
       // `undefined` silently and pass every assertion above.
+      expect(error).not.toHaveBeenCalled();
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+      error.mockRestore();
+    });
+  });
+
+  describe("⭐ shape 11 on an UNGROUPED response: present, and null rather than absent or zero", () => {
+    it("every case carries `group_anchor: null` and every listed arrangement `group_genome_count: null`", () => {
+      for (const name of CASES) {
+        const detail = detailFor(name);
+        expect(detail.group_anchor).toBeNull();
+        for (const arrangement of detail.arrangements.listed) {
+          expect(Object.keys(arrangement).sort()).toEqual(
+            ["gene_count", "genome_count", "group_genome_count", "is_recorded_reverse_complement", "rank", "slots"],
+          );
+          expect(arrangement.group_genome_count).toBeNull();
+        }
+      }
+    });
+
+    it("the shell names its axis as `null` or as `{axis, groups}` — and a grouped case exists exactly when it is not null", () => {
+      const axis = recorded.species.group_axis;
+      expect(recorded).toHaveProperty("species.group_axis");
+      if (axis === null) {
+        expect(recorded.grouped).toBeNull();
+        return;
+      }
+      expect(Object.keys(axis).sort()).toEqual(["axis", "groups"]);
+      expect(axis.groups.length).toBeGreaterThan(0);
+      for (const group of axis.groups) expect(Object.keys(group).sort()).toEqual(["genome_count", "key", "label"]);
+      expect(recorded.grouped).not.toBeNull();
+    });
+  });
+
+  describe("⭐ the arrangement PAGE (\"Show more\"), on real bytes", () => {
+    const page = recorded.arrangement_page;
+    const listed = detailFor("over_cap").arrangements.listed;
+
+    it("is the page of the over_cap locus, past the cap, in rank order from 0", () => {
+      expect(page.label).toBe(recorded.loci["over_cap"]!.label);
+      expect(page.response.offset).toBe(0);
+      expect(page.response.total).toBe(detailFor("over_cap").arrangements.total);
+      expect(page.response.arrangements.length).toBeGreaterThan(listed.length);
+      expect(page.response.arrangements.map((row) => row.rank)).toEqual(
+        page.response.arrangements.map((_row, index) => index),
+      );
+    });
+
+    it("⛔⛔ names its slots: a page row is the SAME row the locus response listed, slot for slot", () => {
+      // Until 2026-12-11 the page resolved no neighbour of its own, so every named slot here arrived as
+      // `locus: null, absence_reason: "outside_catalogue"` — and the card's merge let that copy REPLACE the listed
+      // row of the same rank, rank 1 (the base of every difference line) included.
+      const byRank = new Map(page.response.arrangements.map((row) => [row.rank, row]));
+      for (const row of listed) expect(byRank.get(row.rank)).toEqual(row);
+      const named = page.response.arrangements.flatMap((row) => row.slots).filter((slot) => slot.locus !== null);
+      expect(named.length).toBeGreaterThan(0);
+      // And the rows only the page carries name slots too, not just the ones the listing already resolved.
+      const pastTheCap = page.response.arrangements.filter((row) => !listed.some((one) => one.rank === row.rank));
+      expect(pastTheCap.flatMap((row) => row.slots).some((slot) => slot.locus !== null)).toBe(true);
+      for (const row of page.response.arrangements) {
+        expect(row.slots).toHaveLength(SLOT_COUNT);
+        expect(row.group_genome_count).toBeNull();
+      }
+    });
+  });
+
+  describe("⭐ a GROUPED response (shape 11, `?group=`), on real bytes", () => {
+    const grouped = recorded.grouped;
+    if (grouped === null) {
+      it("records none, because this catalogue anchors on no axis", () => {
+        expect(recorded.species.group_axis).toBeNull();
+      });
+      return;
+    }
+    const detail = grouped.response;
+    const menu = recorded.species.group_axis!;
+    const plain = detailFor("over_cap");
+
+    it("is over_cap, under a group the shell's own menu offers", () => {
+      expect(grouped.label).toBe(plain.locus.label);
+      expect(menu.groups.map((group) => group.key)).toContain(grouped.group_key);
+    });
+
+    it("⭐ `group_anchor` carries exactly its five fields, agreeing with the shell and the locus", () => {
+      const anchor = detail.group_anchor!;
+      expect(Object.keys(anchor).sort()).toEqual(
+        ["axis", "catalogue_genome_count", "key", "label", "locus_genome_count"],
+      );
+      const fromMenu = menu.groups.find((group) => group.key === grouped.group_key)!;
+      expect(anchor.axis).toBe(menu.axis);
+      expect(anchor.key).toBe(grouped.group_key);
+      expect(anchor.label).toBe(fromMenu.label);
+      expect(anchor.catalogue_genome_count).toBe(fromMenu.genome_count);
+      // ⚠ Two denominators, neither bounded by the other's population: the group's genomes here can exceed
+      // neither the group nor the locus.
+      expect(anchor.locus_genome_count).toBeLessThanOrEqual(anchor.catalogue_genome_count);
+      expect(anchor.locus_genome_count).toBeLessThanOrEqual(detail.locus.genome_count);
+    });
+
+    it("⛔ lists in GROUP order — the group's count descending, then rank — every count a number within its row", () => {
+      const listed = detail.arrangements.listed;
+      for (const row of listed) {
+        expect(typeof row.group_genome_count).toBe("number");
+        expect(row.group_genome_count!).toBeGreaterThanOrEqual(0);
+        expect(row.group_genome_count!).toBeLessThanOrEqual(row.genome_count);
+      }
+      const order = [...listed].sort(
+        (left, right) => right.group_genome_count! - left.group_genome_count! || left.rank - right.rank,
+      );
+      expect(listed.map((row) => row.rank)).toEqual(order.map((row) => row.rank));
+      // The case exists because this order is NOT the catalogue's.
+      expect(listed.map((row) => row.rank)).not.toEqual(plain.arrangements.listed.map((row) => row.rank));
+      // Everything else about the locus is the ungrouped response's.
+      expect(detail.locus).toEqual(plain.locus);
+      expect(detail.arrangements.total).toBe(plain.arrangements.total);
+    });
+
+    it("⛔ its page continues the same order, with the same counts on the rows both carry", () => {
+      const page = grouped.arrangement_page.arrangements;
+      const listed = detail.arrangements.listed;
+      expect(page.slice(0, listed.length).map((row) => row.rank)).toEqual(listed.map((row) => row.rank));
+      const counts = page.map((row) => row.group_genome_count!);
+      expect(counts.every((count, index) => index === 0 || counts[index - 1]! >= count)).toBe(true);
+      const byRank = new Map(page.map((row) => [row.rank, row]));
+      for (const row of listed) expect(byRank.get(row.rank)).toEqual(row);
+    });
+
+    it("⭐ mounts the switcher on it without a warning: ordered, filled, and the group named", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const switcher = mount(ArrangementSwitcher, {
+        props: {
+          locus: detail.locus,
+          arrangements: detail.arrangements.listed,
+          total: detail.arrangements.total,
+          selectedIndex: 0,
+          anchorRanks: detail.anchor.arrangement_ranks,
+          anchorGenomeName: null,
+          membershipIsComplete: detail.arrangements.membership_is_complete,
+          projectedCopies: null,
+          walkDirection: "forward" as const,
+          groupAnchor: detail.group_anchor,
+          groupName: detail.group_anchor!.label,
+        },
+      });
+      const buttons = switcher.findAll(".arr-opt");
+      expect(buttons.map((button) => button.find(".arr-rank").text())).toEqual(
+        detail.arrangements.listed.map((row) => `#${row.rank + 1}`),
+      );
+      expect(buttons.every((button) => (button.element as HTMLElement).style.backgroundImage.includes("linear-gradient"))).toBe(true);
+      expect(switcher.find(".arr-group-line").text()).toContain(detail.group_anchor!.label);
       expect(error).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
       warn.mockRestore();

@@ -1,4 +1,3463 @@
 {
+ "arrangement_page": {
+  "label": "17315",
+  "response": {
+   "arrangements": [
+    {
+     "gene_count": 16,
+     "genome_count": 16,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 0,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "5129",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3891",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5017",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17146",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4591",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5078",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17510",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5077",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5001",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 11,
+     "genome_count": 11,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 1,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "5548",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3872",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "3882",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5677",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17221",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17222",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5220",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3620",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "2709",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 6,
+     "genome_count": 6,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 2,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "17320",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4141",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5181",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4457",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 4,
+     "genome_count": 4,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 3,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4457",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 4,
+     "genome_count": 4,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 4,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4141",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "7408",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6393",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6960",
+       "same_strand": false,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4230",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 3,
+     "genome_count": 3,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 5,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4064",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4081",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4093",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5087",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6265",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6429",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5541",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6004",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4570",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 3,
+     "genome_count": 3,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 6,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4064",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4081",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4093",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7693",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7688",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6000",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6639",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "8252",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8734",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 3,
+     "genome_count": 3,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 7,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "7739",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3891",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8304",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17146",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "9568",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7135",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7819",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6013",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 8,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "9206",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 9,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7356",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 10,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7842",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17428",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "8339",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7627",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4457",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8338",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 11,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4081",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4093",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "17146",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "8943",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7951",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "9877",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17510",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4457",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 12,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4141",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5181",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17481",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4457",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 13,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "5307",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3891",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17146",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "10309",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "8050",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7522",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5704",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6251",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 14,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "5307",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3891",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "9764",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4573",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7642",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "7643",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7135",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "8389",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8390",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 15,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "5548",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3872",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "3882",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5677",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17221",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "10237",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17222",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5220",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3620",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "2709",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 16,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "5582",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4141",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "7540",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "10421",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7951",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6429",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "8574",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "8455",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "9947",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "9415",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 2,
+     "genome_count": 2,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 17,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "9677",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "7408",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6393",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6960",
+       "same_strand": false,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4230",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 18,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 19,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4230",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4178",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 20,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5541",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5704",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6604",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 21,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17222",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5220",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3620",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "2709",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 22,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5541",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6292",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6639",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8608",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 23,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 24,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6429",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5541",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 25,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6429",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5541",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5704",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6604",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 26,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6960",
+       "same_strand": false,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4230",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 27,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6452",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17222",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5220",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3620",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "2709",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 28,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17423",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 29,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17423",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "10551",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6000",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "10313",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6868",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "3948",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 30,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17423",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17222",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5220",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3620",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "2709",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 31,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5856",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4591",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5078",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17510",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5077",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5001",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 32,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7356",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "8000",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "8001",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3961",
+       "same_strand": false,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8002",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 33,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7356",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "10678",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "16665",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "6013",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5425",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 34,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "11324",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7642",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "7643",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7135",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "8389",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "8390",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 35,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "11324",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "11325",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6555",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6000",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7543",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "15769",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6278",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 36,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17515",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4591",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "8050",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "7522",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5704",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6251",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 37,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17515",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17221",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "7643",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6292",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7819",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 38,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "15023",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7151",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6265",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6000",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "10896",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7248",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "7138",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 39,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "15287",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4573",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17221",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5541",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "15286",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "15285",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4154",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 40,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3872",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "3882",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5677",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17221",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17222",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5220",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "3620",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "2709",
+       "same_strand": false,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 41,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "3891",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17146",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "9268",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "12923",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7243",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 42,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4141",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5181",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "4457",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4198",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 43,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "7683",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "12185",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5087",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17428",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "8921",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6000",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6639",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "8252",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6868",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 44,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "11473",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5181",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "5060",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4347",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 45,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "13453",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "17172",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "10331",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "17390",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "10330",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "3650",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5704",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "6251",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 46,
+     "slots": [
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "16331",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5017",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "17146",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "4238",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "4591",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "5078",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17510",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5077",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "5001",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 47,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4057",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4081",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4093",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5087",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "17221",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6555",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": null,
+       "locus": "6292",
+       "same_strand": true,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6639",
+       "same_strand": true,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": null,
+       "locus": "7248",
+       "same_strand": true,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": null,
+       "locus": "7692",
+       "same_strand": true,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 48,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4064",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4081",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4093",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5087",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6149",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    },
+    {
+     "gene_count": 1,
+     "genome_count": 1,
+     "group_genome_count": null,
+     "is_recorded_reverse_complement": false,
+     "rank": 49,
+     "slots": [
+      {
+       "absence_reason": null,
+       "locus": "4064",
+       "same_strand": true,
+       "signed_offset": -5
+      },
+      {
+       "absence_reason": null,
+       "locus": "4081",
+       "same_strand": true,
+       "signed_offset": -4
+      },
+      {
+       "absence_reason": null,
+       "locus": "4093",
+       "same_strand": true,
+       "signed_offset": -3
+      },
+      {
+       "absence_reason": null,
+       "locus": "5087",
+       "same_strand": true,
+       "signed_offset": -2
+      },
+      {
+       "absence_reason": null,
+       "locus": "6149",
+       "same_strand": true,
+       "signed_offset": -1
+      },
+      {
+       "absence_reason": null,
+       "locus": "11673",
+       "same_strand": true,
+       "signed_offset": 1
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 2
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 3
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 4
+      },
+      {
+       "absence_reason": "contig_end",
+       "locus": null,
+       "same_strand": null,
+       "signed_offset": 5
+      }
+     ]
+    }
+   ],
+   "offset": 0,
+   "total": 84
+  }
+ },
  "genomes": {
   "genome_count": 100,
   "genomes": [
@@ -57,6 +3516,7 @@
   "species_key": "ecoli",
   "truncated": true
  },
+ "grouped": null,
  "loci": {
   "function_rich": {
    "function": {
@@ -271,6 +3731,7 @@
       {
        "gene_count": 35,
        "genome_count": 35,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 0,
        "slots": [
@@ -339,6 +3800,7 @@
       {
        "gene_count": 33,
        "genome_count": 33,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 1,
        "slots": [
@@ -407,6 +3869,7 @@
       {
        "gene_count": 20,
        "genome_count": 20,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 2,
        "slots": [
@@ -475,6 +3938,7 @@
       {
        "gene_count": 8,
        "genome_count": 8,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 3,
        "slots": [
@@ -543,6 +4007,7 @@
       {
        "gene_count": 4,
        "genome_count": 4,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 4,
        "slots": [
@@ -611,6 +4076,7 @@
       {
        "gene_count": 2,
        "genome_count": 2,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 5,
        "slots": [
@@ -679,6 +4145,7 @@
       {
        "gene_count": 2,
        "genome_count": 2,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 6,
        "slots": [
@@ -747,6 +4214,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 7,
        "slots": [
@@ -818,6 +4286,7 @@
      "membership_is_complete": true,
      "total": 9
     },
+    "group_anchor": null,
     "intergenic_gaps": [
      {
       "distinct_named_feature_count": 0,
@@ -2485,6 +5954,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 0,
        "slots": [
@@ -2553,6 +6023,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 1,
        "slots": [
@@ -2621,6 +6092,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 2,
        "slots": [
@@ -2689,6 +6161,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 3,
        "slots": [
@@ -2757,6 +6230,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 4,
        "slots": [
@@ -2825,6 +6299,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 5,
        "slots": [
@@ -2893,6 +6368,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 6,
        "slots": [
@@ -2961,6 +6437,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 7,
        "slots": [
@@ -3032,6 +6509,7 @@
      "membership_is_complete": false,
      "total": 12
     },
+    "group_anchor": null,
     "intergenic_gaps": [
      {
       "distinct_named_feature_count": 0,
@@ -5492,6 +8970,7 @@
       {
        "gene_count": 100,
        "genome_count": 100,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 0,
        "slots": [
@@ -5560,6 +9039,7 @@
       {
        "gene_count": 2,
        "genome_count": 2,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 1,
        "slots": [
@@ -5628,6 +9108,7 @@
       {
        "gene_count": 1,
        "genome_count": 1,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 2,
        "slots": [
@@ -5699,6 +9180,7 @@
      "membership_is_complete": true,
      "total": 3
     },
+    "group_anchor": null,
     "intergenic_gaps": [
      {
       "distinct_named_feature_count": 0,
@@ -7098,6 +10580,7 @@
       {
        "gene_count": 16,
        "genome_count": 16,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 0,
        "slots": [
@@ -7166,6 +10649,7 @@
       {
        "gene_count": 11,
        "genome_count": 11,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 1,
        "slots": [
@@ -7234,6 +10718,7 @@
       {
        "gene_count": 6,
        "genome_count": 6,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 2,
        "slots": [
@@ -7302,6 +10787,7 @@
       {
        "gene_count": 4,
        "genome_count": 4,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 3,
        "slots": [
@@ -7370,6 +10856,7 @@
       {
        "gene_count": 4,
        "genome_count": 4,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 4,
        "slots": [
@@ -7438,6 +10925,7 @@
       {
        "gene_count": 3,
        "genome_count": 3,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 5,
        "slots": [
@@ -7506,6 +10994,7 @@
       {
        "gene_count": 3,
        "genome_count": 3,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 6,
        "slots": [
@@ -7574,6 +11063,7 @@
       {
        "gene_count": 3,
        "genome_count": 3,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 7,
        "slots": [
@@ -7645,6 +11135,7 @@
      "membership_is_complete": false,
      "total": 84
     },
+    "group_anchor": null,
     "intergenic_gaps": [
      {
       "distinct_named_feature_count": 0,
@@ -10000,6 +13491,7 @@
       {
        "gene_count": 100,
        "genome_count": 100,
+       "group_genome_count": null,
        "is_recorded_reverse_complement": false,
        "rank": 0,
        "slots": [
@@ -10071,6 +13563,7 @@
      "membership_is_complete": true,
      "total": 1
     },
+    "group_anchor": null,
     "intergenic_gaps": [
      {
       "distinct_named_feature_count": 0,
@@ -11133,6 +14626,7 @@
     "uniref50_family_count": 5
    }
   ],
+  "group_axis": null,
   "landing_locus": "2811",
   "pangenome": {
    "built_at": null,
