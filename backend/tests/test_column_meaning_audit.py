@@ -78,7 +78,12 @@ def test_the_census_examines_every_column_and_NAMES_what_it_could_not(census, lo
     )
     unexamined = sorted({row.table for row in observations if row.is_empty})
     # ⚠ One table is legitimately empty: the roster build report belongs to the Klebsiella lineage.
-    assert unexamined == ["genome_collection_build_report"]
+    # ⭐ And one MAY be: `pangenome_genome_group` holds rows only once `--stage genome-groups` has run for some
+    # catalogue (David, 2026-12-10 — the Klebsiella genus anchors on its species), so every database without a
+    # grouped catalogue leaves it empty and is still a valid database. Allowed by NAME, either way, so a grouped
+    # database and an ungrouped one both pass and any OTHER table falling empty still fails here.
+    may_be_empty = {"pangenome_genome_group"}
+    assert sorted(set(unexamined) - may_be_empty) == ["genome_collection_build_report"]
 
 
 # ── the pass's own findings, pinned ────────────────────────────────────────────────────────────
