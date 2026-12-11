@@ -189,6 +189,22 @@ describe("⭐ which arrangement is DRAWN: the genome decides, then the group, th
     expect(track.drawnArrangement?.rank).toBe(2);
   });
 
+  it("⛔ draws the GROUP's commonest where a genome IS anchored but carries no arrangement here", async () => {
+    // The case the switcher's "… is shown instead" sentence describes: it must name the group's commonest, not
+    // "the most common neighbourhood", because this is what the track draws.
+    const navigation = await openCatalogue();
+    const track = useTrackDisplayStore();
+    useAnchorGenomeStore().setAnchor("SAMN1");
+    await nextTick();
+    const anchoredNowhere = detail("77", KP, LISTED);
+    fetchLocus.mockResolvedValueOnce(
+      success({ ...anchoredNowhere, anchor: { ...anchoredNowhere.anchor, is_anchored: true, kind: "catalogue" } }),
+    );
+    await navigation.navigateTo("77");
+    await nextTick();
+    expect(track.drawnArrangement?.rank).toBe(1);
+  });
+
   it("draws rank 1 where the group has none of its genomes here", async () => {
     const navigation = await openCatalogue();
     const track = useTrackDisplayStore();

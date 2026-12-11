@@ -141,16 +141,41 @@ const options = computed(() =>
 );
 
 /**
+ * ⚠ The single-arrangement locus needs the anchor line MOST — it is the shape a locus an anchored
+ * genome does not carry usually has — so this branch cannot simply drop it.
+ */
+const isSingleArrangement = computed(() => props.total <= 1);
+
+/**
  * ⭐ The group's line under the buttons — the group NAMED, with its denominator: how many of the group's
  * genomes in the whole catalogue carry this locus at all. ⛔ Zero is said, not hidden: with none of
  * them here every count is 0, the order falls back to the catalogue's, and the reader must be told why.
+ *
+ * ⛔ **On a single-arrangement locus there are no buttons** — nothing is ordered and nothing is shaded, so
+ * a sentence about "each neighbourhood's shading" describes a control that is not on the page. There the
+ * group's share is said in WORDS instead, over **the genomes carrying this locus**: `locus_genome_count`
+ * (the group's genomes in `present_genome_ids`) of `locus.genome_count` (every genome in it — the loader
+ * asserts `len(present_genome_ids) == member_genome_count`). One population, both counts from the server.
+ * ⚠ Not the arrangement's `group_genome_count / genome_count`: where a genome present here reached no
+ * window (`membership_is_complete` false) the one arrangement holds fewer genomes than the locus, and its
+ * share is of a different population from the one the sentence names.
  */
 const groupLine = computed(() => {
   const anchor = props.groupAnchor;
   if (anchor === null) return null;
   const name = groupLabel.value;
   const total = anchor.catalogue_genome_count;
-  if (anchor.locus_genome_count === 0) {
+  const here = anchor.locus_genome_count;
+  if (isSingleArrangement.value) {
+    if (here === 0) return { isMuted: true, text: `None of ${name}'s ${genomesText(total)} carries this locus.` };
+    return {
+      isMuted: false,
+      text:
+        `${here.toLocaleString()} of the ${genomesText(props.locus.genome_count)} carrying this locus ` +
+        `${here === 1 ? "is" : "are"} ${name}.`,
+    };
+  }
+  if (here === 0) {
     return {
       isMuted: true,
       text: `None of ${name}'s ${genomesText(total)} carries this locus — the neighbourhoods are in the catalogue's order.`,
@@ -159,7 +184,7 @@ const groupLine = computed(() => {
   return {
     isMuted: false,
     text:
-      `Ordered for ${name}: ${anchor.locus_genome_count.toLocaleString()} of its ${genomesText(total)} ` +
+      `Ordered for ${name}: ${here.toLocaleString()} of its ${genomesText(total)} ` +
       `carry this locus. Each neighbourhood's shading is the share of its genomes that are ${name}.`,
   };
 });
@@ -177,12 +202,6 @@ const coverage = computed(() => {
 });
 
 /**
- * ⚠ The single-arrangement locus needs the anchor line MOST — it is the shape a locus an anchored
- * genome does not carry usually has — so this branch cannot simply drop it.
- */
-const isSingleArrangement = computed(() => props.total <= 1);
-
-/**
  * ⭐ The placed genome's own sentence, and it never uses the member's words.
  *
  * Four cases, each a different claim: it is here and its whole neighbourhood is one the 100 already
@@ -193,12 +212,22 @@ const isSingleArrangement = computed(() => props.total <= 1);
  * min(n, m) checkers, so "9 of 10" and "1 of 1" are different evidence and the bare numerator would
  * make a rare locus look like a doubtful placement.
  */
+/**
+ * ⛔ **What the track draws when the anchored genome gives it nothing to draw, named as what it IS.** With
+ * no group that is the catalogue's commonest. Under a group with genomes here it is the GROUP's commonest
+ * (`trackDisplayStore.defaultArrangementIndex`, from the same `commonestArrangement(…, "group")` as
+ * {@link base}) — and "the most common neighbourhood" then names an arrangement the track is not drawing.
+ */
+const shownInstead = computed(() =>
+  baseIsTheGroups.value ? `the commonest neighbourhood among ${groupLabel.value}` : "the most common neighbourhood",
+);
+
 const placedLine = computed(() => {
   const who = props.anchorGenomeName;
   const copies = props.projectedCopies;
   if (who === null || copies === null) return null;
   if (copies.length === 0) {
-    return { who, isMuted: true, rest: " has no gene placed at this locus — the most common neighbourhood is shown instead" };
+    return { who, isMuted: true, rest: ` has no gene placed at this locus — ${shownInstead.value} is shown instead` };
   }
   const first = copies[0]!;
   const agreement = `${first.agreeing_neighbours} of its ${first.available_neighbours} nearest agree`;
@@ -230,8 +259,10 @@ const anchorLine = computed(() => {
     // is false there. `membership_is_complete` is the only thing that can tell them apart, and it
     // is a genome count — the gene remainders cannot answer it.
     rest: props.membershipIsComplete
-      ? " has no gene at this locus — the most common neighbourhood is shown instead"
-      : " has no recorded neighbourhood at this locus — the most common is shown instead",
+      ? ` has no gene at this locus — ${shownInstead.value} is shown instead`
+      : ` has no recorded neighbourhood at this locus — ${
+          baseIsTheGroups.value ? `the commonest among ${groupLabel.value}` : "the most common"
+        } is shown instead`,
   };
 });
 </script>

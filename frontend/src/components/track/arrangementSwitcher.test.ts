@@ -364,6 +364,72 @@ describe("⭐ a group anchor orders, fills and re-bases the buttons", () => {
     expect(switcher.findAll(".arr-diff").map((d) => d.text())).toEqual(["commonest arrangement", "differs at A-5"]);
   });
 
+  describe("⛔ an anchored genome with nothing here: the line names what the track DRAWS instead", () => {
+    // `trackDisplayStore.defaultArrangementIndex` draws the GROUP's commonest here (`groupAnchorStore.test`), so
+    // "the most common neighbourhood is shown instead" would name an arrangement that is not on the track.
+    it("a member genome with no gene here", () => {
+      const text = grouped({ anchorGenomeName: "SAMEA1", anchorRanks: [], membershipIsComplete: true, selectedIndex: 2 })
+        .find(".arr-anchored").text();
+      expect(text).toBe("SAMEA1 has no gene at this locus — the commonest neighbourhood among K. pneumoniae is shown instead");
+    });
+
+    it("a member genome with no recorded neighbourhood here", () => {
+      const text = grouped({ anchorGenomeName: "SAMEA1", anchorRanks: [], membershipIsComplete: false, selectedIndex: 2 })
+        .find(".arr-anchored").text();
+      expect(text).toBe(
+        "SAMEA1 has no recorded neighbourhood at this locus — the commonest among K. pneumoniae is shown instead",
+      );
+    });
+
+    it("a PLACED genome with no gene placed here", () => {
+      const text = grouped({ anchorGenomeName: "MY-1", anchorRanks: [], projectedCopies: [], selectedIndex: 2 })
+        .find(".arr-anchored").text();
+      expect(text).toBe("MY-1 has no gene placed at this locus — the commonest neighbourhood among K. pneumoniae is shown instead");
+    });
+
+    it("⚠ and the catalogue's commonest where NONE of the group is here — which is then what is drawn", () => {
+      const text = mountSwitcher({
+        arrangements: [arrangement(0, 60, { group_genome_count: 0 }), arrangement(1, 30, { group_genome_count: 0 })],
+        total: 4,
+        groupAnchor: { ...KP, locus_genome_count: 0 },
+        groupName: "K. pneumoniae",
+        anchorGenomeName: "SAMEA1",
+        anchorRanks: [],
+        membershipIsComplete: true,
+      }).find(".arr-anchored").text();
+      expect(text).toBe("SAMEA1 has no gene at this locus — the most common neighbourhood is shown instead");
+    });
+  });
+
+  describe("⛔ a single-arrangement locus has no buttons, so the group's share is said in WORDS", () => {
+    function single(groupAnchor: GroupAnchor) {
+      return mountSwitcher({
+        locus: locus(100, 3_100),
+        arrangements: [arrangement(0, 97, { genome_count: 3_050, group_genome_count: 2_880 })],
+        total: 1,
+        groupAnchor,
+        groupName: "K. pneumoniae",
+      });
+    }
+
+    it("over the genomes carrying this locus — never about shading no button shows", () => {
+      const switcher = single(KP);
+      expect(switcher.findAll(".arr-opt")).toHaveLength(0);
+      const line = switcher.find(".arr-group-line");
+      // ⭐ `locus_genome_count` of `locus.genome_count`: one population, the genomes with a gene here — NOT the one
+      // arrangement's 2,880 of 3,050, which leaves out the genomes present here with no recorded neighbourhood.
+      expect(line.text()).toBe("2,900 of the 3,100 genomes carrying this locus are K. pneumoniae.");
+      expect(line.text()).not.toMatch(/shading|Ordered for/);
+      expect(line.classes()).not.toContain("muted");
+    });
+
+    it("and says so, muted, when none of the group is here", () => {
+      const line = single({ ...KP, locus_genome_count: 0 }).find(".arr-group-line");
+      expect(line.text()).toBe("None of K. pneumoniae's 3,000 genomes carries this locus.");
+      expect(line.classes()).toContain("muted");
+    });
+  });
+
   it("⭐ the genome anchor coexists: its ⚓ stays on ITS arrangement, wherever the group puts it", () => {
     const switcher = grouped({ anchorRanks: [5], anchorGenomeName: "SAMEA1", selectedIndex: 3 });
     const anchored = switcher.findAll(".arr-opt").filter((b) => b.classes("anchored"));
