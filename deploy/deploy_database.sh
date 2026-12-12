@@ -548,11 +548,30 @@ for key in $species; do
   # that only NCBI can serve — and the first genome in the list may be either. A check labelled
   # "AllTheBacteria" that took it blind could pass by reading NCBI, or 503 on a stem with NCBI off: a
   # gate running a configuration its label does not name. `source_group` is the API's own derivation.
-  atb_genome=$(get "$api/species/$key/genomes?source_group=atb&limit=1" | json 'd["genomes"][0]["sample_id"]' 2>/dev/null || true)
-  ncbi_genome=""
+  #
+  # ⛔ **…and a genome that HOLDS a gene table.** A genome named at ingest as one nuna's `.nseq` gate
+  # refused (`genome.gene_table_omitted_reason`) answers a designed, named 503 at every locus it carries:
+  # the right answer, and not a fetch. On beta's klebsiella-5k (2026-12-11) the first `ncbi_draft` genome
+  # was one of its 8, and the deploy reported 19/20 on a probe of its own choosing while NCBI served the
+  # genomes beside it. So each group offers its first 50 in the API's order, and the database names the
+  # first of them that holds a gene table. `*_listed` keeps "this group is empty" apart from "every genome
+  # offered holds none", which is said, never passed off as a read.
+  listed() {  # <source_group> → its first 50 sample_ids, space-separated, in the API's order
+    get "$api/species/$key/genomes?source_group=$1&limit=50" | json '" ".join(g["sample_id"] for g in d["genomes"])' 2>/dev/null || true
+  }
+  holds_gene_table() {  # <sample_ids, space-separated> → the first of them that holds a gene table
+    [ -n "$1" ] || return 0
+    printf '%s\n' "select sample_id from genome where sample_id = any(string_to_array(:'ids', ' ')) and gene_table_omitted_reason is null order by array_position(string_to_array(:'ids', ' '), sample_id) limit 1;" \
+      | docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ids="$1"' sh "$1" 2>/dev/null || true
+  }
+  atb_listed=$(listed atb)
+  atb_genome=$(holds_gene_table "$atb_listed")
+  ncbi_listed="" ncbi_genome=""
   for group in ncbi_complete ncbi_draft; do
     [ -n "$ncbi_genome" ] && break
-    ncbi_genome=$(get "$api/species/$key/genomes?source_group=$group&limit=1" | json 'd["genomes"][0]["sample_id"]' 2>/dev/null || true)
+    group_listed=$(listed "$group")
+    [ -n "$group_listed" ] && ncbi_listed="${ncbi_listed:+$ncbi_listed }$group_listed"
+    ncbi_genome=$(holds_gene_table "$group_listed")
   done
 
   # One locus, one genome, through the published port. ⚠ A 200 with NO genes is the answer "this genome
@@ -598,6 +617,8 @@ for key in $species; do
     if [ -n "${BACATLAS_HOST_GFF_DIR:-}" ]; then source_name="the GFF tree"; else source_name="AllTheBacteria"; fi
     if [ -n "$atb_genome" ]; then
       check_sequence "$source_name" "$atb_genome"
+    elif [ -n "$atb_listed" ]; then
+      pass "$key: the first $(wc -w <<<"$atb_listed" | tr -d ' ') BioSample-keyed genomes all hold no gene table — $source_name NOT exercised"
     else
       pass "$key: no BioSample-keyed genome in the catalogue — $source_name not exercised"
     fi
@@ -610,13 +631,15 @@ for key in $species; do
   if [ -n "${BACATLAS_NCBI_STREAMING:-}" ]; then
     if [ -n "$ncbi_genome" ]; then
       check_sequence "NCBI" "$ncbi_genome"
+    elif [ -n "$ncbi_listed" ]; then
+      pass "$key: the first $(wc -w <<<"$ncbi_listed" | tr -d ' ') NCBI-keyed genomes all hold no gene table — NCBI streaming NOT exercised"
     else
       pass "$key: no NCBI-keyed genome in the catalogue — NCBI streaming not exercised"
     fi
-  elif [ -n "$ncbi_genome" ]; then
+  elif [ -n "$ncbi_listed" ]; then
     # ⚠ Named: this catalogue HAS genomes only NCBI can serve, and the station is off. Their Sequence
     # tab answers a named 503 — a legitimate configuration, but one the operator should see stated.
-    pass "$key: NCBI streaming off, and $ncbi_genome is NCBI-keyed — its sequence is not served"
+    pass "$key: NCBI streaming off, and ${ncbi_genome:-${ncbi_listed%% *}} is NCBI-keyed — its sequence is not served"
   else
     pass "$key: NCBI streaming off and no NCBI-keyed genome in the catalogue — nothing to exercise"
   fi
