@@ -207,6 +207,11 @@ class GenomeIngestReport:
     #: the reason stored on `genome.gene_table_omitted_reason`. Then `gene_count` is the `_meta`
     #: parquet's row count and nothing was written to `genome_genes`.
     gene_table_omitted_reason: str | None = None
+    #: ⭐ Non-empty exactly when this genome's gene table was KEPT rather than written: this data root
+    #: holds no file for it, the genome already holds a table, and these catalogues read that table
+    #: (`keep_held_gene_table`). Nothing of the genome was written — not its row, contigs or block — and
+    #: `gene_count` is the held table's, checked equal to this load's `_meta` row count.
+    gene_table_kept_from: tuple[str, ...] = ()
     notes: list[str] = field(default_factory=list)
 
 
@@ -290,6 +295,7 @@ def ingest_one_genome(
     nseq_path: Path | None = None,
     gene_table_omitted_reason: str | None = None,
     prefetched: PrefetchedReads | None = None,
+    keep_held_gene_table: bool = False,
 ) -> GenomeIngestReport:
     """Load one genome: its `genome` row, assembly, contigs and gene-span block — or raise before writing.
 
@@ -313,6 +319,12 @@ def ingest_one_genome(
     ⭐ ``gene_table_omitted_reason`` non-None is the caller NAMING this genome as one that holds no
     gene table, and why (module table, fourth row). It is honoured only where both files are absent;
     a named genome with a GFF or a `.nseq` is refused, because the name is then stale.
+
+    ⭐ ``keep_held_gene_table``: a genome with NEITHER file, which another catalogue already reads a
+    gene table of, keeps that table and is written nowhere (`_keep_held_gene_table`). Off, such a genome
+    is refused as before. Set only when the caller has established that the catalogue being loaded and
+    every catalogue already holding its genomes share ONE store of gene calls (nuna's
+    `LOAD_CATALOGUE` gate), which is what makes the held table this catalogue's table too.
 
     ⭐ ``prefetched`` is this genome's files already read (`read_genome_inputs`, on a thread pool),
     and then the caller has ALSO established from one directory scan that the `_meta` parquet exists
@@ -341,6 +353,10 @@ def ingest_one_genome(
             pathogen_species_ids=pathogen_species_ids, reason=gene_table_omitted_reason,
             prefetched=prefetched,
         )
+    if not has_gff and nseq_path is None and keep_held_gene_table:
+        kept = _keep_held_gene_table(session, meta_path, sample_id=sample_id, prefetched=prefetched)
+        if kept is not None:
+            return kept
     if not has_gff and nseq_path is None:
         raise GenomeIngestError(
             f"{sample_id}: in the roster but under no dataset directory in "
@@ -489,6 +505,67 @@ def _refuse_to_replace_a_gene_table_a_catalogue_reads(
         f"({', '.join(readers[:5])}{', …' if len(readers) > 5 else ''}), and a genome can hold only one. "
         "Two cohorts whose stores annotate one assembly differently cannot share a database; to "
         "change the table, remove those catalogues first and load them again afterwards."
+    )
+
+
+def _keep_held_gene_table(
+    session: Session,
+    meta_path: Path,
+    *,
+    sample_id: str,
+    prefetched: PrefetchedReads | None = None,
+) -> GenomeIngestReport | None:
+    """⭐ A genome this data root holds no file for, whose gene table another catalogue reads: kept, untouched.
+
+    The case it exists for (2026-12-13): the main site's database holds kp-71k, and the Klebsiella genus
+    catalogue is loaded onto it. 500 genus genomes are kp-71k genomes, from ONE store of gene calls
+    (`bakrep_sr_ncbi_lr`); 497 of them arrive with a `.nseq` byte-identical to the held table (which
+    `_refuse_to_replace_a_gene_table_a_catalogue_reads` already passes), and 3 arrive with none, because
+    the genus's `.nseq` build refused them where kp-71k's accepted them. One genome holds one table, so
+    those 3 serve kp-71k's table in both catalogues — which is right only because the store is one.
+
+    Returns None — the caller then refuses as it always has — unless the genome already holds a block
+    that at least one loaded catalogue reads. ⛔ Raises when this load's `_meta` row count differs from
+    the held table's: the catalogue's assignment is positional over its `_meta`, so a table of another
+    length is another set of genes, whatever its provenance.
+    """
+    import numpy  # the `ingest` extra, function-local like every numpy import in this package
+
+    held = session.execute(
+        select(Genome.genome_id, GenomeGenes.gene_count)
+        .join(GenomeGenes, GenomeGenes.genome_id == Genome.genome_id)
+        .where(Genome.sample_id == sample_id)
+    ).one_or_none()
+    if held is None:
+        return None
+    genome_id, held_count = held
+    readers = tuple(
+        session.execute(
+            select(Pangenome.catalogue_key)
+            .join(GenomeLocusAssignment, GenomeLocusAssignment.pangenome_id == Pangenome.pangenome_id)
+            .where(GenomeLocusAssignment.genome_id == genome_id)
+            .distinct()
+            .order_by(Pangenome.catalogue_key)
+        ).scalars().all()
+    )
+    if not readers:
+        return None
+    flat_index = _read_meta(meta_path, _NAMED_ROUTE_META_COLUMNS, prefetched)["flat_index"].to_numpy()
+    gene_count = len(flat_index)
+    if not numpy.array_equal(numpy.sort(flat_index), numpy.arange(gene_count)):
+        raise GenomeIngestError(
+            f"{sample_id}: the meta parquet's flat_index is not exactly 0..{gene_count - 1} "
+            f"({gene_count:,} rows), so its row count is not this genome's gene count."
+        )
+    if gene_count != held_count:
+        raise GenomeIngestError(
+            f"{sample_id}: this data root holds no file for it, and the gene table {', '.join(readers)} "
+            f"read holds {held_count:,} genes against this load's {gene_count:,} `_meta` rows. ⛔ Refused: "
+            "the assignment is positional over the `_meta`, so a table of another length is not this "
+            "catalogue's table."
+        )
+    return GenomeIngestReport(
+        sample_id=sample_id, genome_id=genome_id, gene_count=held_count, gene_table_kept_from=readers
     )
 
 

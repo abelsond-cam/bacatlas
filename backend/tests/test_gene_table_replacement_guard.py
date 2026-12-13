@@ -145,3 +145,87 @@ def test_naming_a_genome_no_catalogue_reads_still_removes_its_table(session, tmp
     report = _load(session, artifacts, named=True)
     assert report.gene_table_omitted_reason == REASON
     assert _block(session) is None
+
+
+# ── a genome another catalogue already holds, loaded with no file of its own (2026-12-13) ─────────────
+# The main site's database holds kp-71k; the Klebsiella genus catalogue is loaded onto it, from the SAME
+# store of gene calls. 3 genus genomes arrive with no `.nseq` (the genus's own build refused them) while
+# kp-71k reads a table for each. With `keep_held_gene_table` the held table is kept and nothing of the
+# genome is written; without it, such a genome is refused exactly as before.
+def _load_with_no_file(session, artifacts, *, keep: bool):
+    species_ids = ingest_pathogen_species(session)
+    with session.begin_nested():
+        return ingest_one_genome(
+            session, artifacts, sample_id=SAMPLE, bakrep_dataset_id=None, pathogen_species_ids=species_ids,
+            species_key="kp", nseq_path=None, keep_held_gene_table=keep,
+        )  # fmt: skip
+
+
+def _genome_row(session):
+    session.expire_all()
+    return session.execute(
+        select(
+            Genome.genome_id, Genome.coding_gene_count, Genome.contig_count_with_coding_sequence,
+            Genome.total_base_count, Genome.strand_is_observed, Genome.gene_table_omitted_reason,
+        ).where(Genome.sample_id == SAMPLE)
+    ).one()  # fmt: skip
+
+
+def test_a_genome_with_no_file_KEEPS_the_table_another_catalogue_reads_when_asked(session, seeded, tmp_path):
+    artifacts = _store(tmp_path)
+    first = _load(session, artifacts)
+    _catalogue_reads(session, seeded, first.genome_id, GENES)
+    block, row = tuple(_block(session)), tuple(_genome_row(session))
+    contigs = session.execute(select(GenomeContig).where(GenomeContig.genome_id == first.genome_id)).all()
+
+    report = _load_with_no_file(session, artifacts, keep=True)
+
+    assert report.gene_table_kept_from == ("probe-nuna4",)
+    assert (report.genome_id, report.gene_count, report.gene_spans_written) == (first.genome_id, GENES, 0)
+    assert report.gene_table_omitted_reason is None
+    assert tuple(_block(session)) == block, "the held table is kept byte for byte"
+    assert tuple(_genome_row(session)) == row, "the genome row is not rewritten — it is the other catalogue's"
+    after = session.execute(select(GenomeContig).where(GenomeContig.genome_id == first.genome_id)).all()
+    assert len(after) == len(contigs) == 1
+
+
+def test_without_the_flag_a_genome_with_no_file_is_refused_even_where_a_table_is_held(session, seeded, tmp_path):
+    artifacts = _store(tmp_path)
+    first = _load(session, artifacts)
+    _catalogue_reads(session, seeded, first.genome_id, GENES)
+    with pytest.raises(GenomeIngestError, match=f"{SAMPLE}: in the roster but under no dataset directory"):
+        _load_with_no_file(session, artifacts, keep=False)
+
+
+def test_a_held_table_of_ANOTHER_LENGTH_is_refused_not_kept(session, seeded, tmp_path):
+    first = _load(session, _store(tmp_path))
+    _catalogue_reads(session, seeded, first.genome_id, GENES)
+    before = tuple(_block(session))
+    longer = _store(tmp_path, genes=GENES + 3)  # this load's `_meta` has 15 rows; the held table has 12
+    with pytest.raises(GenomeIngestError, match=f"holds {GENES:,} genes against this load's {GENES + 3:,}"):
+        _load_with_no_file(session, longer, keep=True)
+    assert tuple(_block(session)) == before
+
+
+def test_a_held_table_NO_catalogue_reads_is_not_kept_and_the_genome_is_refused_as_before(session, tmp_path):
+    artifacts = _store(tmp_path)
+    _load(session, artifacts)
+    with pytest.raises(GenomeIngestError, match=f"{SAMPLE}: in the roster but under no dataset directory"):
+        _load_with_no_file(session, artifacts, keep=True)
+
+
+def test_a_genome_with_no_file_and_NO_held_table_is_refused_with_the_flag_on(session, tmp_path):
+    with pytest.raises(GenomeIngestError, match=f"{SAMPLE}: in the roster but under no dataset directory"):
+        _load_with_no_file(session, _store(tmp_path), keep=True)
+    assert _block(session) is None
+
+
+def test_the_keep_flag_reaches_the_parser_and_the_layer_reports_kept_genomes_apart():
+    from bacatlas_backend.ingest.ingest_command_line import GenomeLayerReport, build_parser
+
+    flag = "--keep-gene-tables-held-by-other-catalogues"
+    assert build_parser().parse_args([flag]).keep_gene_tables_held_by_other_catalogues is True
+    assert build_parser().parse_args([]).keep_gene_tables_held_by_other_catalogues is False
+    report = GenomeLayerReport(kept_held_gene_table=["SAMN1"], genes_kept_held=12)
+    assert "gene table kept (held by other catalogues)  1  (12 genes: SAMN1)" in report.render()
+    assert (report.genomes_loaded, report.genes, report.genome_ids) == (0, 0, [])

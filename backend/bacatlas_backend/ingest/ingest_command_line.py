@@ -166,6 +166,11 @@ class GenomeLayerReport:
     #: Their genes — the `_meta` row counts stored as `coding_gene_count` — kept OUT of `genes`, which
     #: is the blocks' total and is what `verify_pangenome_is_servable` adds these to.
     genes_without_gene_table: int = 0
+    #: ⭐ Genomes whose gene table was KEPT (`--keep-gene-tables-held-by-other-catalogues`): no file
+    #: here, a table another catalogue reads, nothing written. Neither loaded nor refused, so outside
+    #: `genome_ids` and `reconcile`; their genes (the held tables') are kept out of `genes` too.
+    kept_held_gene_table: list[str] = field(default_factory=list)
+    genes_kept_held: int = 0
     seconds: float = 0.0
     refusals: list[tuple[str, str]] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -191,6 +196,11 @@ class GenomeLayerReport:
                 else ""
             ),
         ]
+        if self.kept_held_gene_table:
+            lines.append(
+                f"  gene table kept (held by other catalogues)  {len(self.kept_held_gene_table):,}  "
+                f"({self.genes_kept_held:,} genes: {', '.join(sorted(self.kept_held_gene_table))})"
+            )
         for sample_id, reason in self.refusals:
             lines.append(f"  REFUSED {sample_id}: {reason}")
         for note in self.notes:
@@ -302,6 +312,7 @@ def load_genome_layer(
     species_key: str | None = None,
     genomes_without_gene_table: frozenset[str] | None = None,
     read_workers: int = DEFAULT_READ_WORKERS,
+    keep_held_gene_tables: bool = False,
 ) -> GenomeLayerReport:
     """Load every genome in the roster, one atomic transaction each.
 
@@ -318,6 +329,9 @@ def load_genome_layer(
     order and every id are what a serial read gives; only the Lustre latency moves off the SQL thread.
     ``read_workers <= 1`` reads inline. Every roster genome's `_meta` is established first by ONE scan
     (`GenomeMetaMissing` refuses the run, by name, before any genome is written).
+
+    ⭐ ``keep_held_gene_tables``: a roster genome with neither file whose gene table another catalogue
+    already reads keeps that table, and is reported as kept (`ingest_one_genome`).
     """
     named = genomes_without_gene_table or frozenset()
     report = GenomeLayerReport()
@@ -373,7 +387,7 @@ def load_genome_layer(
         try:
             one = ingest_one_genome(
                 session, artifacts, pathogen_species_ids=species_ids, prefetched=prefetched,
-                **inputs_of((sample_id, dataset_id)),
+                keep_held_gene_table=keep_held_gene_tables, **inputs_of((sample_id, dataset_id)),
             )
             session.commit()
         # ⚠ `ValueError` is in the tuple because `pyarrow.lib.ArrowInvalid` IS one: a single
@@ -388,6 +402,14 @@ def load_genome_layer(
             session.rollback()
             report.genomes_refused += 1
             report.refusals.append((sample_id, str(error).replace("\n", " ")[:300]))
+            continue
+        if one.gene_table_kept_from:
+            report.kept_held_gene_table.append(sample_id)
+            report.genes_kept_held += one.gene_count
+            report.notes.append(
+                f"{sample_id}: no file here; kept the gene table {', '.join(one.gene_table_kept_from)} "
+                f"read ({one.gene_count:,} genes, equal to this load's `_meta`)"
+            )
             continue
         report.genomes_loaded += 1
         report.genome_ids.append(one.genome_id)
@@ -690,6 +712,13 @@ def build_parser() -> argparse.ArgumentParser:
                              "without a gene table must be EXACTLY this set. \u26d4 A named genome the "
                              "roster lacks, or one with a GFF or .nseq, refuses the run. Unset, a "
                              "genome with neither file is refused by name as before")  # fmt: skip
+    parser.add_argument("--keep-gene-tables-held-by-other-catalogues", action="store_true",
+                        help="`genomes`: a roster genome this data root holds neither a GFF nor a .nseq "
+                             "for, whose gene table a catalogue already in the database reads, keeps that "
+                             "table and is written nowhere, provided its `_meta` row count equals the "
+                             "table's. \u26d4 Only when the catalogue being loaded and those catalogues "
+                             "share ONE store of gene calls (nuna's LOAD_CATALOGUE gate checks it). Unset, "
+                             "such a genome is refused by name as before")  # fmt: skip
     parser.add_argument("--read-workers", type=int, default=DEFAULT_READ_WORKERS,
                         help="threads reading each genome's `_meta` and `.nseq` (genomes) and its `.loci` "
                              "(pangenome) ahead of the serial load, in roster order. \u2b50 The rows "
@@ -844,6 +873,7 @@ def main(argv: list[str] | None = None) -> int:
                     session, artifacts, limit=args.limit, only=set(args.only) if args.only else None,
                     species_key=args.species_key, genomes_without_gene_table=without_gene_table,
                     read_workers=args.read_workers,
+                    keep_held_gene_tables=args.keep_gene_tables_held_by_other_catalogues,
                 )
             except (GeneTableListRefused, GenomeMetaMissing) as error:
                 # ⛔ Raised before any genome is written: the list is a misconfiguration, not a refusal
