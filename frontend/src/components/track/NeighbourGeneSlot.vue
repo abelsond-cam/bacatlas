@@ -20,24 +20,29 @@ import { computed } from "vue";
 
 import type { NeighbourDisplayRow, OffsetMarginal } from "@/api/types";
 import type { NeighbourSlot } from "@/lib/slotSpaces";
-import { slotFit, widthForAbsentOccupant } from "@/lib/trackGeometry";
+import { BP_PER_PX, slotFit, widthForAbsentOccupant } from "@/lib/trackGeometry";
 
 import MarginalBar from "./MarginalBar.vue";
 
-const props = defineProps<{
-  /** The slot as DRAWN — mirroring already applied by `slotsInDisplayOrder`. */
-  slot: NeighbourSlot;
-  /** The occupant's display row, or `null` when the slot is empty or fell outside the catalogue. */
-  neighbour: NeighbourDisplayRow | null;
-  /** The offset this COLUMN is labelled with. ⚠ Not the slot's recorded offset — see `labelSlotFor`. */
-  labelOffset: number;
-  /** The marginal for the position this column is SHOWING, in the observed space. */
-  marginal: OffsetMarginal | null;
-  neighboursByLabel: ReadonlyMap<string, NeighbourDisplayRow>;
-  /** How many genomes the whole collection has, for the coverage axis. */
-  collectionGenomeCount: number;
-  isPopoverOpen: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** The slot as DRAWN — mirroring already applied by `slotsInDisplayOrder`. */
+    slot: NeighbourSlot;
+    /** The occupant's display row, or `null` when the slot is empty or fell outside the catalogue. */
+    neighbour: NeighbourDisplayRow | null;
+    /** The offset this COLUMN is labelled with. ⚠ Not the slot's recorded offset — see `labelSlotFor`. */
+    labelOffset: number;
+    /** The marginal for the position this column is SHOWING, in the observed space. */
+    marginal: OffsetMarginal | null;
+    neighboursByLabel: ReadonlyMap<string, NeighbourDisplayRow>;
+    /** How many genomes the whole collection has, for the coverage axis. */
+    collectionGenomeCount: number;
+    isPopoverOpen: boolean;
+    /** The track's scale for this locus, from `trackDisplayStore.bpPerPx`. */
+    bpPerPx?: number;
+  }>(),
+  { bpPerPx: BP_PER_PX },
+);
 
 const emit = defineEmits<{ walk: [locus: string, sameStrandAsShown: boolean]; togglePopover: [] }>();
 
@@ -46,12 +51,13 @@ const hasOccupant = computed(() => props.slot.locus !== null && props.slot.same_
 /**
  * ⛔ A slot with no occupant keeps the FALLBACK width and the FORWARD lane. A contig end is an
  * absence: putting it in a direction lane would assert a transcription direction nothing observed,
- * and scaling it would assert a length nobody measured.
+ * and scaling it would assert a length nobody measured. ⚠ The fallback is a NOMINAL length
+ * (`NO_LENGTH_NT`), so it zooms with the track rather than holding one pixel width at every scale.
  */
 const fit = computed(() =>
   hasOccupant.value
-    ? slotFit(props.neighbour?.median_gene_length_nt)
-    : { widthPx: widthForAbsentOccupant(), isNarrow: false, isTight: false },
+    ? slotFit(props.neighbour?.median_gene_length_nt, props.bpPerPx)
+    : { widthPx: widthForAbsentOccupant(props.bpPerPx), isNarrow: false, isTight: false },
 );
 
 const shownDirection = computed(() => (props.slot.same_strand ? "fwd" : "rev"));

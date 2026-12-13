@@ -28,6 +28,7 @@ import ArrangementFan from "@/components/track/ArrangementFan.vue";
 import ArrangementSwitcher from "@/components/track/ArrangementSwitcher.vue";
 import BandKey from "@/components/track/BandKey.vue";
 import GeneTrack from "@/components/track/GeneTrack.vue";
+import TrackScaleBar from "@/components/track/TrackScaleBar.vue";
 import { sharePercent } from "@/lib/formatting";
 import { placePopover } from "@/lib/popoverPlacement";
 import type { WalkDirection } from "@/lib/walkDirection";
@@ -92,6 +93,7 @@ const {
   openPopoverMarginal,
   openPopoverDrawnLocus,
   isFocalPopoverOpen,
+  bpPerPx,
 } = storeToRefs(track);
 
 const isDimmed = computed(() => view.value.status === "refreshing" && view.value.isDimmed);
@@ -223,6 +225,9 @@ function jump(locus: string): void {
       <div class="panel-bar">
         <h2 class="panel-head">Structural locus browser</h2>
         <LocusTrail :trail="trail" :display-names="displayNames" @go="jump" />
+        <!-- ⭐ How long 1,000 bases is at this locus's scale (David, 2026-12-13). Only with a track drawn:
+             a scale beside a placeholder describes nothing. -->
+        <TrackScaleBar v-if="drawable !== null" :bp-per-px="bpPerPx" />
       </div>
 
       <div ref="frame" class="track-frame">

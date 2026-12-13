@@ -15,15 +15,22 @@ import { computed } from "vue";
 
 import type { IntergenicGap } from "@/api/types";
 import { type GapAppearance, gapAppearance, varianceTint } from "@/lib/intergenicGaps";
-import { BP_PER_PX, JOINT_PX, MIN_BLOCK_PX } from "@/lib/trackGeometry";
+import { BP_PER_PX, JOINT_PX, widthForRegion } from "@/lib/trackGeometry";
 
-const props = defineProps<{ gap: IntergenicGap | undefined }>();
+const props = withDefaults(
+  defineProps<{
+    gap: IntergenicGap | undefined;
+    /** The track's scale for this locus, from `trackDisplayStore.bpPerPx`. ⚠ A seam ignores it. */
+    bpPerPx?: number;
+  }>(),
+  { bpPerPx: BP_PER_PX },
+);
 
 const appearance = computed<GapAppearance>(() => gapAppearance(props.gap));
 
 const widthPx = computed(() =>
   appearance.value.kind === "region"
-    ? Math.max(MIN_BLOCK_PX, Math.round(appearance.value.lengthNt / BP_PER_PX))
+    ? widthForRegion(appearance.value.lengthNt, props.bpPerPx)
     : JOINT_PX,
 );
 

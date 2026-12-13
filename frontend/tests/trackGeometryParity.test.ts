@@ -10,6 +10,11 @@
  * `tests/js/record_track_geometry.js` in the `nuna` repo boots the published `app.js`, visits 300
  * seeded loci per species and records what it drew. This replays the same lengths through
  * `lib/trackGeometry` and requires the same pixels.
+ *
+ * ⚠ **At the frozen page's own fixed scale, 10 bases/px** — which is `BP_PER_PX`, the default every
+ * width function takes. Since 2026-12-13 the live track is fitted per locus (`lib/trackScale.ts`) and
+ * draws at other scales; parity is a statement about the arithmetic at the scale the page used, and
+ * that arithmetic is unchanged.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -21,7 +26,7 @@ import {
   LABEL_MIN_PX,
   MIN_BLOCK_PX,
   NARROW_PX,
-  NO_LENGTH_PX,
+  NO_LENGTH_NT,
   slotFit,
   widthForAbsentOccupant,
   widthForGeneLength,
@@ -114,7 +119,9 @@ describe.each(SPECIES)("%s — every recorded slot width is reproduced", (specie
     // and drawing it at zero would make it unclickable and invisible at once.
     const absent = slots.filter((slot) => !slot.has_occupant);
     expect(absent.length).toBeGreaterThan(100);
-    for (const slot of absent) expect(slot.width).toBe(`${NO_LENGTH_PX}px`);
+    // The nominal 880 bases at the page's 10 bases/px is the 88 px the page drew.
+    for (const slot of absent) expect(slot.width).toBe(`${NO_LENGTH_NT / 10}px`);
+    for (const slot of absent) expect(slot.width).toBe(`${widthForAbsentOccupant()}px`);
   });
 
   it("the floor really is reached, and is a floor rather than a scale", () => {
@@ -146,9 +153,11 @@ describe("the boundaries, stated rather than assumed", () => {
   it("⛔ a null length is NOT MEASURED and takes the fallback, not the floor", () => {
     // A gene of zero length is not a thing. Falling to the floor would draw a hairline that claims
     // to be a measurement.
-    expect(widthForGeneLength(null)).toBe(NO_LENGTH_PX);
-    expect(widthForGeneLength(undefined)).toBe(NO_LENGTH_PX);
-    expect(widthForGeneLength(0)).toBe(NO_LENGTH_PX);
+    expect(widthForGeneLength(null)).toBe(NO_LENGTH_NT / 10);
+    expect(widthForGeneLength(undefined)).toBe(NO_LENGTH_NT / 10);
+    expect(widthForGeneLength(0)).toBe(NO_LENGTH_NT / 10);
+    // ⚠ And it is a nominal LENGTH, so it zooms: at 20 bases/px it is 44 px, not 88.
+    expect(widthForGeneLength(null, 20)).toBe(NO_LENGTH_NT / 20);
   });
 
   it("rounds rather than truncating", () => {

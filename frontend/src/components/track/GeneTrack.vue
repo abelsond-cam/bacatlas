@@ -13,7 +13,7 @@
  * three different slot spaces.
  */
 import { storeToRefs } from "pinia";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import type { LocusDetailResponse, NeighbourDisplayRow } from "@/api/types";
 import { gapKeyFor, indexGapsByPair } from "@/lib/intergenicGaps";
@@ -51,6 +51,7 @@ const {
   isFocalPopoverOpen,
   drawnArrangement,
   selectedArrangementIndex,
+  bpPerPx,
 } = storeToRefs(track);
 
 /** Where the focal gene sits among the ten columns: after five of them. */
@@ -147,8 +148,27 @@ async function centreFocal(): Promise<void> {
   host.scrollLeft = focal.offsetLeft + focal.offsetWidth / 2 - host.clientWidth / 2;
 }
 
-onMounted(centreFocal);
-watch([() => props.detail, selectedArrangementIndex, walkDirection], centreFocal);
+/**
+ * ⭐ The scroller's width is what the scale is fitted to (`trackDisplayStore.bpPerPx`), so it is
+ * MEASURED, on mount and on every resize. A `ResizeObserver` delivers before the frame is painted, so
+ * the first paint is already at the fitted scale. jsdom has none, and the store then keeps the old
+ * fixed scale.
+ */
+let resizeObserver: ResizeObserver | null = null;
+
+onMounted(() => {
+  const host = scroller.value;
+  if (host !== null && typeof ResizeObserver !== "undefined") {
+    track.setTrackWidth(host.clientWidth);
+    resizeObserver = new ResizeObserver(() => track.setTrackWidth(host.clientWidth));
+    resizeObserver.observe(host);
+  }
+  void centreFocal();
+});
+onBeforeUnmount(() => resizeObserver?.disconnect());
+// ⚠ And on a new scale: centring matters only where the row still overflows (a page narrower than
+// the track's floor), and there the focal gene moves whenever the scale does.
+watch([() => props.detail, selectedArrangementIndex, walkDirection, bpPerPx], centreFocal);
 
 /**
  * ⭐ Prefetch on hover. The cursor sits on a block for 150–300 ms before the click, which covers a
@@ -170,7 +190,7 @@ function prefetch(locus: string | null): void {
       aria-label="gene neighbourhood"
     >
       <template v-for="(item, index) in row" :key="item.key">
-        <IntergenicSlot v-if="index > 0" :gap="gapBefore(index)" />
+        <IntergenicSlot v-if="index > 0" :gap="gapBefore(index)" :bp-per-px="bpPerPx" />
 
         <FocalGeneSlot
           v-if="item.kind === 'focal'"
@@ -183,6 +203,7 @@ function prefetch(locus: string | null): void {
           :members-without-a-neighbourhood="detail.arrangements.members_without_a_neighbourhood"
           :walk-direction="walkDirection"
           :is-popover-open="isFocalPopoverOpen"
+          :bp-per-px="bpPerPx"
           @toggle-popover="track.toggleFocalPopover()"
           @select-arrangement="track.selectArrangement($event)"
         />
@@ -196,6 +217,7 @@ function prefetch(locus: string | null): void {
           :neighbours-by-label="neighboursByLabel"
           :collection-genome-count="collectionGenomeCount"
           :is-popover-open="item.isPopoverOpen"
+          :bp-per-px="bpPerPx"
           @walk="track.walkTo(item.display)"
           @toggle-popover="track.togglePopoverAt(item.display)"
           @pointerenter="prefetch(item.locus)"

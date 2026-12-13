@@ -6,9 +6,10 @@
  * one into CSS would leave these tests green while measuring nothing. That is the rule
  * `app.js:1198` states, carried forward.
  */
-import { mount } from "@vue/test-utils";
+import { mount, shallowMount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 
 import { asCatalogueKey } from "@/api/types";
 import type {
@@ -20,13 +21,17 @@ import type {
   OffsetMarginal,
 } from "@/api/types";
 import { SIGNED_OFFSETS, type NeighbourSlot } from "@/lib/slotSpaces";
-import { NARROW_PX, NO_LENGTH_PX } from "@/lib/trackGeometry";
+import { NARROW_PX } from "@/lib/trackGeometry";
+import { availableTrackPx, candidateRows, rowWidthPx } from "@/lib/trackScale";
 import { useLocusNavigationStore } from "@/stores/locusNavigationStore";
 import { useTrackDisplayStore } from "@/stores/trackDisplayStore";
 
 import GeneTrack from "./GeneTrack.vue";
 import IntergenicSlot from "./IntergenicSlot.vue";
 import NeighbourGeneSlot from "./NeighbourGeneSlot.vue";
+import TrackPanel from "@/components/layout/TrackPanel.vue";
+
+import TrackScaleBar from "./TrackScaleBar.vue";
 
 // ⚠ A PARTIAL mock, like every other suite that mocks this module. `anchorQuery` must stay real:
 // it is the one place the anchor's kind becomes a query parameter, and a stub would hide a projected
@@ -96,12 +101,13 @@ describe("⛔ the inline width, which is the only version any test can see", () 
     expect(wrapper.find(".block").attributes("style") ?? "").not.toContain("width");
   });
 
-  it("⛔ a slot with NO occupant takes the fallback width, never a scaled one", () => {
+  it("⛔ a slot with NO occupant takes the fallback width, never one scaled from a length", () => {
     const wrapper = mountSlot({
       slot: slot({ locus: null, absence_reason: "contig_end", same_strand: null }),
       neighbour: null,
     });
-    expect(wrapper.attributes("style")).toContain(`width: ${NO_LENGTH_PX}px`);
+    // The nominal 880 bases at the unmeasured 10 bases/px: the 88 px it was always drawn at.
+    expect(wrapper.attributes("style")).toContain("width: 88px");
   });
 
   it("marks a narrow slot, and hides what no longer fits inside it", () => {
@@ -384,5 +390,215 @@ describe("the whole track", () => {
     // promise with `void` by design. So assert the prefetch REACHED the network too: this is the line
     // that would have gone red, and the whole body of `locusDetailCacheStore.prefetch` depends on it.
     expect(fetchLocus).toHaveBeenCalledWith("ecoli", "n0", {});
+  });
+});
+
+describe("⭐ the fitted scale, as drawn (David, 2026-12-13)", () => {
+  /**
+   * Two neighbourhoods at one locus — one of short genes ending at a contig end, one of long genes —
+   * with a region, a seam and an unmeasured gap, so every kind of block the row can hold is drawn.
+   */
+  function scaledDetail(): LocusDetailResponse {
+    const shortLabels = SIGNED_OFFSETS.map((_unused, position) => `s${position}`);
+    const longLabels = SIGNED_OFFSETS.map((_unused, position) => `l${position}`);
+    const slotsFor = (labels: readonly string[], endsAtContig: boolean) =>
+      SIGNED_OFFSETS.map((signed_offset, position) => {
+        const absent = endsAtContig && position === SIGNED_OFFSETS.length - 1;
+        return {
+          signed_offset,
+          locus: absent ? null : labels[position]!,
+          absence_reason: absent ? ("contig_end" as const) : null,
+          same_strand: absent ? null : position % 2 === 0,
+        };
+      });
+    const arrangementOf = (rank: number, labels: readonly string[], endsAtContig: boolean): Arrangement => ({
+      rank,
+      gene_count: 40,
+      genome_count: 40,
+      group_genome_count: null,
+      is_recorded_reverse_complement: rank === 1,
+      slots: slotsFor(labels, endsAtContig),
+    });
+    const gapOf = (a: string, b: string, median: number | null) =>
+      ({
+        flanking_loci: [a, b],
+        median_signed_length_nt: median,
+        length_variance_score: 0,
+        every_genome_agrees: true,
+        observed_genome_count: 5,
+      }) as unknown as IntergenicGap;
+    return {
+      locus: {
+        label: "focal",
+        display_name: "wzi",
+        best_product: null,
+        median_gene_length_nt: 1500,
+        gene_count: 80,
+        genome_count: 80,
+      } as Locus,
+      annotations: {},
+      uniref50_families: [],
+      arrangements: {
+        listed: [arrangementOf(0, shortLabels, true), arrangementOf(1, longLabels, false)],
+        total: 2,
+        arrangements_not_listed: 0,
+        members_in_arrangements_not_listed: 0,
+        members_without_a_neighbourhood: 0,
+        membership_is_complete: true,
+      },
+      anchor: { is_anchored: false, arrangement_ranks: [], kind: null, projected_copies: [] },
+      offsets: SIGNED_OFFSETS.map((signed_offset) => marginal({ signed_offset })),
+      intergenic_gaps: [
+        gapOf("s4", "focal", 250),
+        gapOf("focal", "s5", -4),
+        gapOf("s0", "s1", null),
+        gapOf("l2", "l3", 1200),
+      ],
+      pfam_reference: {},
+      neighbour_display_rows: [
+        ...shortLabels.map((label) => ({ ...NEIGHBOUR, label, median_gene_length_nt: 400 })),
+        ...longLabels.map((label) => ({ ...NEIGHBOUR, label, median_gene_length_nt: 2600 })),
+      ],
+      resolved_neighbour_count: 20,
+      group_anchor: null,
+    };
+  }
+
+  function mountScaledTrack() {
+    const navigation = useLocusNavigationStore();
+    navigation.setCatalogue(asCatalogueKey("ecoli"));
+    navigation.route = { label: "focal", direction: "forward" };
+    navigation.view = { status: "ready", value: scaledDetail() };
+    return mount(GeneTrack, { props: { detail: scaledDetail(), collectionGenomeCount: 100 } });
+  }
+
+  /** The row's width as the DOM draws it: every inline slot width, the 6 px gaps, the 2 px padding. */
+  function drawnRowWidth(wrapper: ReturnType<typeof mountScaledTrack>): number {
+    const widths = wrapper.findAll(".slot").map((node) => {
+      const match = /width: (\d+)px/.exec(node.attributes("style") ?? "");
+      expect(match).not.toBeNull();
+      return Number(match![1]);
+    });
+    return widths.reduce((sum, width) => sum + width, 0) + 6 * (widths.length - 1) + 4;
+  }
+
+  it("keeps the old 10 bases per pixel until the track has been measured", () => {
+    mountScaledTrack();
+    expect(useTrackDisplayStore().bpPerPx).toBe(10);
+  });
+
+  it("⛔ the row the fit MEASURES is the row the track DRAWS, block for block, in both neighbourhoods", async () => {
+    const wrapper = mountScaledTrack();
+    const track = useTrackDisplayStore();
+    track.setTrackWidth(900);
+    await nextTick();
+    const scale = track.bpPerPx;
+    const rows = candidateRows(scaledDetail(), []);
+    for (const index of [0, 1]) {
+      track.selectArrangement(index);
+      await nextTick();
+      expect(drawnRowWidth(wrapper)).toBe(rowWidthPx(rows[index]!, scale));
+      expect(drawnRowWidth(wrapper)).toBeLessThanOrEqual(availableTrackPx(900));
+    }
+  });
+
+  it("⭐ holds ONE scale across a locus's neighbourhoods and its walk, so a gene keeps its drawn size", async () => {
+    const wrapper = mountScaledTrack();
+    const track = useTrackDisplayStore();
+    track.setTrackWidth(900);
+    await nextTick();
+    const scale = track.bpPerPx;
+    const focalWidth = wrapper.find(".slot.focal").attributes("style");
+    track.selectArrangement(1);
+    useLocusNavigationStore().route = { label: "focal", direction: "reversed" };
+    await nextTick();
+    expect(track.bpPerPx).toBe(scale);
+    expect(wrapper.find(".slot.focal").attributes("style")).toBe(focalWidth);
+  });
+
+  it("re-fits when the page width changes, and the widest neighbourhood still fits", async () => {
+    const wrapper = mountScaledTrack();
+    const track = useTrackDisplayStore();
+    track.setTrackWidth(1240);
+    await nextTick();
+    const wide = track.bpPerPx;
+    track.setTrackWidth(800);
+    track.selectArrangement(1);
+    await nextTick();
+    expect(track.bpPerPx).toBeGreaterThan(wide);
+    expect(drawnRowWidth(wrapper)).toBeLessThanOrEqual(availableTrackPx(800));
+  });
+
+  it("draws a slot at the scale it is handed", () => {
+    // 1,230 bases at 20 bases/px is 61.5 → 62 px, which is below the 64 px a locus id needs.
+    const neighbour = mountSlot({ bpPerPx: 20 });
+    expect(neighbour.attributes("style")).toContain("width: 62px");
+    expect(neighbour.classes()).toContain("narrow");
+    const absent = mountSlot({
+      slot: slot({ locus: null, absence_reason: "contig_end", same_strand: null }),
+      neighbour: null,
+      bpPerPx: 20,
+    });
+    expect(absent.attributes("style")).toContain("width: 44px");
+  });
+});
+
+describe("⭐ the scale bar", () => {
+  it("is as wide as 1,000 bases at the track's scale, rounded as a gene's width is", () => {
+    expect(mount(TrackScaleBar, { props: { bpPerPx: 12.5 } }).find(".track-scale-rule").attributes("style")).toContain(
+      "width: 80px",
+    );
+    expect(mount(TrackScaleBar, { props: { bpPerPx: 5 } }).find(".track-scale-rule").attributes("style")).toContain(
+      "width: 200px",
+    );
+    expect(mount(TrackScaleBar, { props: { bpPerPx: 7.3 } }).find(".track-scale-rule").attributes("style")).toContain(
+      "width: 137px",
+    );
+  });
+
+  it("says what it stands for in bases AND amino acids", () => {
+    const bar = mount(TrackScaleBar, { props: { bpPerPx: 10 } });
+    expect(bar.text()).toBe("1,000 bases · 333 aa");
+    expect(bar.attributes("data-tip")).toContain("10.0 bases per pixel");
+  });
+});
+
+/** The smallest response the panel draws a track for: no arrangement listed, so the marginal fallback. */
+function detailForPanel(): LocusDetailResponse {
+  return {
+    locus: { label: "focal", display_name: "wzi", best_product: null, median_gene_length_nt: 900, gene_count: 10, genome_count: 10 } as Locus,
+    annotations: {},
+    uniref50_families: [],
+    arrangements: {
+      listed: [],
+      total: 0,
+      arrangements_not_listed: 0,
+      members_in_arrangements_not_listed: 0,
+      members_without_a_neighbourhood: 10,
+      membership_is_complete: true,
+    },
+    anchor: { is_anchored: false, arrangement_ranks: [], kind: null, projected_copies: [] },
+    offsets: SIGNED_OFFSETS.map((signed_offset) => marginal({ signed_offset })),
+    intergenic_gaps: [],
+    pfam_reference: {},
+    neighbour_display_rows: [NEIGHBOUR],
+    resolved_neighbour_count: 1,
+    group_anchor: null,
+  } as LocusDetailResponse;
+}
+
+describe("⭐ the scale bar's place", () => {
+  it("sits in the heading row only while a track is drawn — a scale beside a placeholder describes nothing", async () => {
+    const navigation = useLocusNavigationStore();
+    navigation.setCatalogue(asCatalogueKey("ecoli"));
+    const props = { catalogueKey: asCatalogueKey("ecoli"), speciesKey: "ecoli", collectionGenomeCount: 100, landingLocus: null };
+    const idle = shallowMount(TrackPanel, { props });
+    expect(idle.findComponent(TrackScaleBar).exists()).toBe(false);
+    navigation.route = { label: "focal", direction: "forward" };
+    navigation.view = { status: "ready", value: { ...detailForPanel() } };
+    await nextTick();
+    const bar = idle.find(".panel-bar").findComponent(TrackScaleBar);
+    expect(bar.exists()).toBe(true);
+    expect(bar.props("bpPerPx")).toBe(10);
   });
 });

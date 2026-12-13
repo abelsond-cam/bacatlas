@@ -28,6 +28,8 @@ import {
   strandRelationAsShown,
 } from "@/lib/slotSpaces";
 import { commonestArrangement } from "@/lib/arrangementDisplay";
+import { BP_PER_PX } from "@/lib/trackGeometry";
+import { availableTrackPx, candidateRows, fitBpPerPx } from "@/lib/trackScale";
 import { type WalkDirection, walkDirectionAfterStep } from "@/lib/walkDirection";
 
 import { useAnchorGenomeStore } from "./anchorGenomeStore";
@@ -211,6 +213,33 @@ export const useTrackDisplayStore = defineStore("trackDisplay", () => {
   });
 
   /**
+   * How wide the track's scroller is, in CSS pixels — set by `GeneTrack` from a `ResizeObserver`.
+   * `0` until it has been measured, and always under jsdom, which measures nothing.
+   */
+  const trackWidthPx = ref(0);
+
+  /**
+   * ⭐ The scale the track is drawn at: fitted so the locus's WIDEST listed neighbourhood fits the
+   * scroller, zoomed in no closer than 5 bases/px (David, 2026-12-13). `lib/trackScale.ts` says why.
+   *
+   * ⛔ Computed from the LISTED neighbourhoods, never from the one selected. Flipping between
+   * neighbourhoods, or the walk, must not rescale the row: a gene keeps its drawn size so two
+   * neighbourhoods compare by eye. Only a new response or a new page width changes it.
+   */
+  const bpPerPx = computed(() => {
+    const detail = drawable.value;
+    if (detail === null || trackWidthPx.value <= 0) return BP_PER_PX;
+    // ⚠ The fallback row is read only where nothing is listed — `slotsForDisplay` is then the marginal
+    // row, whose widths no walk direction changes.
+    const fallback = detail.arrangements.listed.length === 0 ? slotsForDisplay.value : [];
+    return fitBpPerPx(candidateRows(detail, fallback), availableTrackPx(trackWidthPx.value));
+  });
+
+  function setTrackWidth(widthPx: number): void {
+    trackWidthPx.value = Math.max(0, Math.floor(widthPx));
+  }
+
+  /**
    * The two offsets an open offset-popover needs: the one its heading names, and the one its counts
    * were recorded at.
    *
@@ -342,6 +371,9 @@ export const useTrackDisplayStore = defineStore("trackDisplay", () => {
     openPopoverDrawnLocus,
     isFocalPopoverOpen,
     slotsForDisplay,
+    trackWidthPx,
+    bpPerPx,
+    setTrackWidth,
     prefetchNeighbour,
     toggleFocalPopover,
     drawnArrangement,

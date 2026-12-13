@@ -483,6 +483,29 @@ a {
     margin: 0 0 var(--s3);
 }
 
+/* ⭐ The scale bar, at the far right of the heading row (David, 2026-12-13): how long 1,000 bases is on the
+   track as drawn, since each locus is now drawn at its own scale. `margin-left: auto` keeps it at the right
+   edge however long the breadcrumb grows, and on the next line, still at the right, if the row wraps. The
+   bracket's width is set inline (TrackScaleBar.vue). */
+.track-scale {
+    margin-left: auto;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+}
+
+.track-scale-rule {
+    display: inline-block;
+    height: 7px;
+    box-sizing: border-box;
+    border: solid var(--ink-3);
+    border-width: 0 1.5px 1.5px;
+}
+
 .panel-head {
     margin: 0;
     font-family: var(--sans);
@@ -1061,7 +1084,13 @@ a {
     display: flex;
     align-items: start;
     gap: 6px;
-    min-width: 1080px;
+    /* ⭐ A FLOOR, not the width (David, 2026-12-13). The track is fitted per locus so its widest listed
+       neighbourhood fits the page (`lib/trackScale.ts`), so it no longer needs a minimum to stay readable —
+       only one below which it scrolls rather than crushing every gene to 6px. It was 1080px, which forced a
+       scroll on any page narrower than that. ⚠ `TRACK_MIN_PX`, `TRACK_GAP_PX` and `TRACK_PADDING_PX` in
+       `lib/trackScale.ts` must stay in step with this rule, or the fit measures a row the browser does not
+       draw. */
+    min-width: 720px;
     padding: 0 2px 0;
 }
 

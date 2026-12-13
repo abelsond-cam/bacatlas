@@ -11,28 +11,33 @@
 import { computed } from "vue";
 
 import type { Arrangement, Locus } from "@/api/types";
-import { segmentPercent, slotFit } from "@/lib/trackGeometry";
+import { BP_PER_PX, segmentPercent, slotFit } from "@/lib/trackGeometry";
 import type { WalkDirection } from "@/lib/walkDirection";
 
-const props = defineProps<{
-  locus: Locus;
-  arrangements: readonly Arrangement[];
-  /** ⛔ Every arrangement this locus has — NOT `arrangements.length`, which the display cap moved. */
-  total: number;
-  selectedIndex: number;
-  /** Which ranks the anchored genome carries here, so its row can be marked. */
-  anchorRanks: readonly number[];
-  /** Members in arrangements the cap left out — a DISPLAY cut. */
-  membersInArrangementsNotListed: number;
-  /** Members with no recorded window at all — MISSING DATA. A different sentence. */
-  membersWithoutANeighbourhood: number;
-  walkDirection: WalkDirection;
-  isPopoverOpen: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    locus: Locus;
+    arrangements: readonly Arrangement[];
+    /** ⛔ Every arrangement this locus has — NOT `arrangements.length`, which the display cap moved. */
+    total: number;
+    selectedIndex: number;
+    /** Which ranks the anchored genome carries here, so its row can be marked. */
+    anchorRanks: readonly number[];
+    /** Members in arrangements the cap left out — a DISPLAY cut. */
+    membersInArrangementsNotListed: number;
+    /** Members with no recorded window at all — MISSING DATA. A different sentence. */
+    membersWithoutANeighbourhood: number;
+    walkDirection: WalkDirection;
+    isPopoverOpen: boolean;
+    /** The track's scale for this locus, from `trackDisplayStore.bpPerPx`. */
+    bpPerPx?: number;
+  }>(),
+  { bpPerPx: BP_PER_PX },
+);
 
 const emit = defineEmits<{ togglePopover: []; selectArrangement: [index: number] }>();
 
-const fit = computed(() => slotFit(props.locus.median_gene_length_nt));
+const fit = computed(() => slotFit(props.locus.median_gene_length_nt, props.bpPerPx));
 
 /**
  * ⚠ The focal gene's own lane follows the WALK, not any arrangement's flip. The reader is reading

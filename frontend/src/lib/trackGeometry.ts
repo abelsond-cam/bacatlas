@@ -13,10 +13,23 @@
  */
 
 /**
- * Base pairs per pixel. Chosen so the median gene lands near the 88 px equal slot it replaced — the
- * track keeps its familiar density and only the *differences* between genes appear.
+ * Base pairs per pixel **where nothing has been measured** — the first paint before the track's width
+ * is known, and jsdom, which measures nothing. Chosen so the median gene lands near the 88 px equal
+ * slot it replaced.
+ *
+ * ⭐ It is no longer THE scale (David, 2026-12-13). The track is fitted per locus so its widest listed
+ * neighbourhood fits the page (`lib/trackScale.ts::fitBpPerPx`), and every width below takes the
+ * scale as a parameter. At a fixed 10 bases/px the ±5 window ran past the page at most loci and the
+ * reader scrolled sideways to see the neighbourhood they had asked for.
  */
 export const BP_PER_PX = 10;
+
+/**
+ * The closest the track zooms IN: 5 bases per pixel, twice the old fixed scale (David, 2026-12-13).
+ * A short window is stretched to fill the page, but no further — beyond this a 300 bp gene would be
+ * drawn as wide as a 3 kb one used to be, and the eye reads size as length.
+ */
+export const MIN_BP_PER_PX = 5;
 
 /**
  * ⚠ A floor, not a scale, and a deliberate departure from true scale at the small end: an 80 bp
@@ -41,18 +54,40 @@ export const NARROW_PX = 64;
 export const LABEL_MIN_PX = 20;
 
 /**
- * The fallback where no length is known. ⚠ `null` here is *not measured*, and it must not be read
+ * The fallback where no length is known, as a NOMINAL length: 880 bases, which is the 88 px it was
+ * drawn at under the old fixed 10 bases/px. ⚠ `null` here is *not measured*, and it must not be read
  * as a zero-length gene — a gene of zero length is not a thing, and drawing one at the floor would
  * assert a measurement nobody made.
+ *
+ * ⚠ A nominal LENGTH, not a pixel width, so it zooms with everything else. Held at 88 px it would be
+ * the one block on a zoomed-out track drawn as though it were a 2–3 kb gene.
  */
-export const NO_LENGTH_PX = 88;
+export const NO_LENGTH_NT = 880;
 
-/** The drawn width of a gene whose members have this median length. */
-export function widthForGeneLength(medianGeneLengthNt: number | null | undefined): number {
-  if (medianGeneLengthNt === null || medianGeneLengthNt === undefined || medianGeneLengthNt <= 0) {
-    return NO_LENGTH_PX;
-  }
-  return Math.max(MIN_BLOCK_PX, Math.round(medianGeneLengthNt / BP_PER_PX));
+/**
+ * The focal slot's floor, which the STYLESHEET applies (`.slot.focal { min-width: 24px }`). ⚠ Must stay
+ * in step with it: the fit counts the focal gene at this width when its scaled width is below it.
+ */
+export const FOCAL_MIN_PX = 24;
+
+/** The drawn width of a gene whose members have this median length, at this scale. */
+export function widthForGeneLength(
+  medianGeneLengthNt: number | null | undefined,
+  bpPerPx: number = BP_PER_PX,
+): number {
+  const lengthNt =
+    medianGeneLengthNt === null || medianGeneLengthNt === undefined || medianGeneLengthNt <= 0
+      ? NO_LENGTH_NT
+      : medianGeneLengthNt;
+  return Math.max(MIN_BLOCK_PX, Math.round(lengthNt / bpPerPx));
+}
+
+/**
+ * The drawn width of an intergenic REGION of this median length, at this scale. A seam is not a
+ * region and does not come through here: it is `JOINT_PX` at every scale.
+ */
+export function widthForRegion(lengthNt: number, bpPerPx: number = BP_PER_PX): number {
+  return Math.max(MIN_BLOCK_PX, Math.round(lengthNt / bpPerPx));
 }
 
 /** What a slot of this width can no longer hold. Both thresholds, named. */
@@ -64,8 +99,16 @@ export interface SlotFit {
   readonly isTight: boolean;
 }
 
-export function slotFit(medianGeneLengthNt: number | null | undefined): SlotFit {
-  const widthPx = widthForGeneLength(medianGeneLengthNt);
+/**
+ * ⚠ Both thresholds test the DRAWN width, so a gene that fits its locus id at one locus can lose it
+ * at the next, where the track is zoomed further out. That is the point: a label that does not fit
+ * the box it is in is clipped or spills onto the next gene.
+ */
+export function slotFit(
+  medianGeneLengthNt: number | null | undefined,
+  bpPerPx: number = BP_PER_PX,
+): SlotFit {
+  const widthPx = widthForGeneLength(medianGeneLengthNt, bpPerPx);
   return {
     widthPx,
     isNarrow: widthPx < NARROW_PX,
@@ -79,8 +122,8 @@ export function slotFit(medianGeneLengthNt: number | null | undefined): SlotFit 
  * ⛔ It keeps the fallback width and the forward lane on purpose. A contig end is an *absence*, and
  * putting it in a direction lane would assert a transcription direction nothing observed.
  */
-export function widthForAbsentOccupant(): number {
-  return NO_LENGTH_PX;
+export function widthForAbsentOccupant(bpPerPx: number = BP_PER_PX): number {
+  return widthForGeneLength(null, bpPerPx);
 }
 
 /**
