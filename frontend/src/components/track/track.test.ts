@@ -556,9 +556,14 @@ describe("⭐ the scale bar", () => {
     );
   });
 
-  it("says what it stands for in bases AND amino acids", () => {
+  it("says 1,000 bases UNDER the bracket, and leaves amino acids to the tip (David, 2026-12-13)", () => {
     const bar = mount(TrackScaleBar, { props: { bpPerPx: 10 } });
-    expect(bar.text()).toBe("1,000 bases · 333 aa");
+    expect(bar.text()).toBe("1,000 bases");
+    const children = bar.element.children;
+    expect(children).toHaveLength(2);
+    expect(children[0].classList.contains("track-scale-rule")).toBe(true);
+    expect(children[1].classList.contains("track-scale-text")).toBe(true);
+    expect(bar.attributes("data-tip")).toContain("333 amino acids");
     expect(bar.attributes("data-tip")).toContain("10.0 bases per pixel");
   });
 });
@@ -592,7 +597,10 @@ describe("⭐ the scale bar's place", () => {
     const navigation = useLocusNavigationStore();
     navigation.setCatalogue(asCatalogueKey("ecoli"));
     const props = { catalogueKey: asCatalogueKey("ecoli"), speciesKey: "ecoli", collectionGenomeCount: 100, landingLocus: null };
-    const idle = shallowMount(TrackPanel, { props });
+    // ⚠ The panel redraws its fan when a locus lands, through the fan's exposed `redraw`. A bare shallow stub has
+    // none, and the watcher's rejection lands AFTER this test, failing the run with every test green.
+    const ArrangementFan = { name: "ArrangementFan", template: "<div />", methods: { redraw: () => undefined } };
+    const idle = shallowMount(TrackPanel, { props, global: { stubs: { ArrangementFan } } });
     expect(idle.findComponent(TrackScaleBar).exists()).toBe(false);
     navigation.route = { label: "focal", direction: "forward" };
     navigation.view = { status: "ready", value: { ...detailForPanel() } };
@@ -600,5 +608,7 @@ describe("⭐ the scale bar's place", () => {
     const bar = idle.find(".panel-bar").findComponent(TrackScaleBar);
     expect(bar.exists()).toBe(true);
     expect(bar.props("bpPerPx")).toBe(10);
+    await nextTick();
+    idle.unmount();
   });
 });

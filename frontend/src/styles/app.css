@@ -486,12 +486,16 @@ a {
 /* ⭐ The scale bar, at the far right of the heading row (David, 2026-12-13): how long 1,000 bases is on the
    track as drawn, since each locus is now drawn at its own scale. `margin-left: auto` keeps it at the right
    edge however long the breadcrumb grows, and on the next line, still at the right, if the row wraps. The
-   bracket's width is set inline (TrackScaleBar.vue). */
+   bracket's width is set inline (TrackScaleBar.vue); "1,000 bases" sits centred UNDER it, so it reads as a
+   scale bar. Where the words are wider than the bracket the bracket is centred over them, and nothing passes
+   the panel's right edge. */
 .track-scale {
     margin-left: auto;
     display: flex;
-    align-items: baseline;
-    gap: 8px;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    line-height: 1;
     font-family: var(--mono);
     font-size: 11px;
     color: var(--ink-3);
