@@ -182,12 +182,11 @@ class Pangenome(Base):
         return self.served_annotation_state.value
 
     #: ⭐ **The locus the page opens on, and the four chips beside it.** Stored, because neither is
-    #: derivable from `locus.interest_score`: `render_page.landing` FILTERS the ranking for the
-    #: first locus whose modal Bakta symbol is `fimA` (`LANDING_SYMBOL`) — *"a stranger arriving
-    #: cold gets a locus they may recognise rather than whichever one scored highest that week"* —
-    #: and falls back to the ranking's own first only where a species has none. On the published
-    #: catalogues that preference actually fires: ecoli opens on 2811 and kp on 1098, neither of
-    #: which is its `examples[0]`.
+    #: derivable from `locus.interest_score` alone: the landing is the locus whose modal Bakta symbol is
+    #: `LANDING_SYMBOL` (`gyrA` since 2026-12-14) held by the most genomes, ties to the better-ranked
+    #: (`derive_locus_ranking.landing_index`) — *"a stranger arriving cold gets a locus they may recognise
+    #: rather than whichever one scored highest that week"* — and the ranking's own first only where a
+    #: catalogue has none. `--stage landing` re-picks it on a database already built.
     #: ⚠ They were a RENDER-TIME payload mutation, which is how every site page deployed
     #: 2026-08-20..2026-08-25 came to open on locus 0 with no reference names — a caller serialised
     #: the payload before `render` had mutated it, and nothing failed. As columns written by ingest

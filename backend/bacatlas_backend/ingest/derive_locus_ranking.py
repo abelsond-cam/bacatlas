@@ -69,8 +69,13 @@ SHOWCASE_POLICY = {
     "contested_pfclass": None,
 }
 
-#: The gene the page opens on when the catalogue has one (`render_page.LANDING_SYMBOL`).
-LANDING_SYMBOL = "fimA"
+#: ⭐ **The gene every catalogue opens on: `gyrA`** (David, 2026-12-14) — *"something interesting but also
+#: completely conserved in many species … generic to all of our landings"*. DNA gyrase subunit A is one copy in
+#: every genome of every catalogue served on 2026-12-14 (100/100 *E. coli*, 71,425/71,435 kp-71k, 5,137/5,138
+#: of the *Klebsiella* genus, 9,025/9,044 *P. aeruginosa*), the same protein in all of them, and the
+#: fluoroquinolone target, whose resistance mutations every species shares. It replaced `fimA`
+#: (`render_page.LANDING_SYMBOL`), which *P. aeruginosa* does not carry as type 1 fimbriae.
+LANDING_SYMBOL = "gyrA"
 
 #: How many example chips sit beside it.
 EXAMPLE_COUNT = 4
@@ -320,16 +325,31 @@ def ranking(scores: list[float]) -> list[int]:
     return sorted(range(len(scores)), key=lambda index: -scores[index])
 
 
-def landing_index(order: list[int], modal_symbols: list[str | None]) -> int:
-    """`render_page.landing` — the best-ranked `LANDING_SYMBOL`, else the ranking's own first.
+def landing_index(
+    order: list[int], modal_symbols: list[str | None], member_genome_counts: list[int]
+) -> int:
+    """The locus the page opens on: the `LANDING_SYMBOL` locus held by the MOST genomes, else the ranking's first.
 
-    ⭐ It only ever FILTERS the ranking, so the showcase and the chips stay one scoring rule and a
-    preferred gene cannot smuggle in a locus the ranking bars outright. On the published catalogues
-    the preference actually fires: *E. coli* opens on 2811 and kp on 1098, neither its `examples[0]`.
+    Of the loci whose modal Bakta symbol is `LANDING_SYMBOL`, a tie in genome count goes to the better-ranked.
+
+    ⛔ **Not the best-RANKED one, which is what `render_page.landing` took.** A symbol names many loci — the
+    gene's own and every fragment split off it — and `interest_score` ranks a small split-off locus high, so
+    "the best-ranked `fimA`" opened kp-71k on locus 24366, a fimA held by 19 of its 71,435 genomes, while its
+    fimA locus 2881 is held by 71,280; the *Klebsiella* genus on 5 of 5,138 and *P. aeruginosa* on 18 of 9,044
+    (the served databases, 2026-12-14). Under that rule `gyrA` would open kp-71k on a 9-genome fragment
+    (28236) rather than locus 450 (71,425). A landing is the gene a stranger recognises, so it is the gene's
+    own locus.
+
+    ⭐ It still only ever FILTERS the ranking: every candidate is a locus of `order`, and the ranking alone
+    breaks a tie in genome count, so the showcase and the chips stay one scoring rule.
     """
     wanted = LANDING_SYMBOL.lower()
-    for index in order:
+    best: int | None = None
+    for index in order:  # ranking order, and only a STRICTLY larger count replaces: a tie keeps the better-ranked
         symbol = modal_symbols[index]
         if symbol and str(symbol).lower() == wanted:
-            return index
+            if best is None or member_genome_counts[index] > member_genome_counts[best]:
+                best = index
+    if best is not None:
+        return best
     return order[0] if order else 0

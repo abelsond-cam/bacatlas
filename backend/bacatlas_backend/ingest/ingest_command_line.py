@@ -55,6 +55,7 @@ from bacatlas_backend.ingest.ingest_served_annotations import (
     record_none_produced,
 )
 from bacatlas_backend.ingest.publish_pangenome import PublishRefused, publish_pangenome
+from bacatlas_backend.ingest.repick_landing_locus import LandingRepickRefused, repick_landing_loci
 from bacatlas_backend.models.genome import Genome, GenomeContig
 from bacatlas_backend.models.genome_genes import GenomeGenes
 from bacatlas_backend.models.locus import Locus
@@ -606,7 +607,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--database-url", default=os.environ.get("BACATLAS_DATABASE_URL"))
     parser.add_argument("--stage",
                         choices=("reference", "genomes", "pangenome", "projection", "served-annotations",
-                                 "genome-names", "genome-groups", "all"),
+                                 "genome-names", "genome-groups", "landing", "all"),
                         default="all",
                         help="`reference` is the public vocabularies, global to every species and "
                              "model; `genomes` is model-INDEPENDENT and a new pangenome must never "
@@ -621,7 +622,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "`reference` it belongs to no catalogue, and it is not in `all`. `genome-groups` loads "
                              "which group each genome of the catalogue is in on one axis (--group-axis, "
                              "--genome-groups) for the page's 'Anchor to …:' row; run it after `pangenome`, and "
-                             "it is not in `all`")
+                             "it is not in `all`. `landing` re-picks EVERY catalogue's landing locus in the "
+                             "database under the current rule (`landing_index`), from the rows `pangenome` "
+                             "stored; it belongs to no catalogue, refuses (writing nothing) where those rows do "
+                             "not reproduce the stored example chips, and it is not in `all`")
     parser.add_argument("--projection-dir", type=Path, default=None,
                         help="where nuna wrote *_placed_windows.tsv (default: the locator's own path)")
     served = parser.add_mutually_exclusive_group()
@@ -799,6 +803,19 @@ def main(argv: list[str] | None = None) -> int:
                 report = load_genome_names(session, list(args.genome_names))
             except GenomeNamesRefused as refusal:
                 print(f"genome-names REFUSED: {refusal}", file=sys.stderr)
+                return 1
+            print(report.render())
+            session.commit()
+        return 0
+
+    # ⭐ The landing is re-picked from rows already stored, for every catalogue: like `genome-names`, it names none.
+    if args.stage == "landing":
+        engine = create_engine(args.database_url, future=True)
+        with Session(engine) as session:
+            try:
+                report = repick_landing_loci(session)
+            except LandingRepickRefused as refusal:
+                print(f"landing REFUSED: {refusal}", file=sys.stderr)
                 return 1
             print(report.render())
             session.commit()

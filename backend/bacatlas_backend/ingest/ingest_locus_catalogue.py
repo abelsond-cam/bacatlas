@@ -814,7 +814,7 @@ def ingest_locus_catalogue(
     # ── the landing locus and the example chips ────────────────────────────────────────────────
     order = ranking(derived["interest_score"])
     symbols = [_clean(value) for value in frames.loci["bakta_gene_symbol"]]
-    landing = landing_index(order, symbols)
+    landing = landing_index(order, symbols, [int(count) for count in frames.loci["member_genome_count"]])
     examples = order[:4]
     session.execute(
         update(Pangenome)

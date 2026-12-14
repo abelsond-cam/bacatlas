@@ -404,15 +404,44 @@ def test_the_ranking_reproduces_the_published_example_chips_over_the_WHOLE_catal
     assert ranking(scores)[:4] == catalogue.meta["examples"]
 
 
-def test_the_landing_locus_reproduces_the_published_one_and_is_NOT_the_first_chip(scored_ecoli):
-    """`landing` FILTERS the ranking for `fimA`, and on this catalogue that preference fires."""
+def test_the_landing_locus_is_the_E_coli_gyrA_held_by_every_genome_and_is_NOT_the_first_chip(scored_ecoli):
+    """`landing` FILTERS the ranking for `gyrA` (2026-12-14), and takes the locus of it held by the most genomes.
+
+    ⚠ It no longer reproduces the frozen page's `meta.landing` (2811, a `fimA`): that rule — the best-RANKED
+    locus of the symbol — was replaced on purpose, so the oracle here is the catalogue's own gyrA locus.
+    """
     catalogue, scores = scored_ecoli
     order = ranking(scores)
     symbols = [catalogue.string("sym", value) for value in catalogue.nodes["name"]]
-    landing = landing_index(order, symbols)
-    assert landing == catalogue.meta["landing"] == 2811
+    genomes = [int(count) for count in catalogue.nodes["genomes"]]
+    gyra = [index for index, symbol in enumerate(symbols) if symbol and str(symbol).lower() == "gyra"]
+    assert gyra == [1051], "coverage, stated: the catalogue holds exactly one gyrA locus"
+    landing = landing_index(order, symbols, genomes)
+    assert landing == 1051
+    assert genomes[landing] == catalogue.meta["n_genomes"] == 100, "held by every genome"
     assert landing != catalogue.meta["examples"][0]
-    assert str(symbols[landing]).lower() == "fima"
+    assert landing != catalogue.meta["landing"], "the frozen page's fimA landing is replaced, not reproduced"
+
+
+def test_the_landing_takes_the_symbols_MOST_HELD_locus_not_its_best_ranked_fragment():
+    """⛔ The fault it fixes: kp-71k opened on a fimA held by 19 of 71,435 genomes, ranked above the 71,280 one."""
+    symbols = ["rpoB", "gyrA", "gyrA", "gyrA", None]
+    genomes = [70_000, 9, 71_425, 3, 50]
+    order = [1, 3, 0, 4, 2]  # the 9-genome fragment ranks FIRST, the gene's own locus last
+    assert landing_index(order, symbols, genomes) == 2
+
+
+def test_a_tie_in_genome_count_goes_to_the_better_ranked_locus():
+    symbols = ["gyrA", "gyrA", "gyrA"]
+    genomes = [500, 500, 10]
+    assert landing_index([1, 0, 2], symbols, genomes) == 1
+    assert landing_index([0, 1, 2], symbols, genomes) == 0
+
+
+def test_a_catalogue_with_no_gyrA_opens_on_the_rankings_first_and_the_symbol_is_case_blind():
+    assert landing_index([2, 0, 1], ["fimA", None, "lacZ"], [10, 20, 30]) == 2
+    assert landing_index([2, 0, 1], ["GYRA", None, "lacZ"], [10, 20, 30]) == 0
+    assert landing_index([], [], []) == 0
 
 
 def test_negative_does_NOT_mean_barred_and_both_counts_are_measured(scored_ecoli):
